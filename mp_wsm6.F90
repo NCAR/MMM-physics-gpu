@@ -1615,6 +1615,7 @@
 
 !=================================================================================================================
  subroutine slope_rain(qrs,den,denfac,t,rslope,rslopeb,rslope2,rslope3,vt,its,ite,kts,kte)
+!$acc routine vector
 !=================================================================================================================
 
 !--- input arguments:
@@ -1639,6 +1640,7 @@
 !valid for mixing ratio > 1.e-9 kg/kg.
  lamdar(x,y)=   sqrt(sqrt(pidn0r/(x*y)))      ! (pidn0r/(x*y))**.25
 
+!$acc loop vector collapse(2) private(x)
  do k = kts, kte
    do i = its, ite
      if(qrs(i,k).le.qcrmin)then
@@ -1661,6 +1663,7 @@
 
 !=================================================================================================================
  subroutine slope_snow(qrs,den,denfac,t,rslope,rslopeb,rslope2,rslope3,vt,its,ite,kts,kte)
+!$acc routine vector
 !=================================================================================================================
 
 !--- input arguments:
@@ -1685,6 +1688,7 @@
 !valid for mixing ratio > 1.e-9 kg/kg.
  lamdas(x,y,z)= sqrt(sqrt(pidn0s*z/(x*y)))    ! (pidn0s*z/(x*y))**.25
 !
+!$acc loop vector collapse(2)
  do k = kts, kte
    do i = its, ite
      supcol = t0c-t(i,k)
@@ -1712,6 +1716,7 @@
 
 !=================================================================================================================
  subroutine slope_graup(qrs,den,denfac,t,rslope,rslopeb,rslope2,rslope3,vt,its,ite,kts,kte)
+!$acc routine vector
 !=================================================================================================================
 
 !--- input arguments:
@@ -1736,6 +1741,7 @@
 !valid for mixing ratio > 1.e-9 kg/kg.
  lamdag(x,y)=   sqrt(sqrt(pidn0g/(x*y)))      ! (pidn0g/(x*y))**.25
 
+!$acc loop vector collapse(2)
  do k = kts, kte
    do i = its, ite
 !---------------------------------------------------------------
