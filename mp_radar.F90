@@ -60,6 +60,20 @@
 
 !..Single melting snow/graupel particle 90% meltwater on external sfc
  character(len=256):: radar_debug
+!$acc declare create(pi5,lamda4)
+!$acc declare create(xxdg,xxds,xcrg)
+!$acc declare create(xbm_g,xbm_s,xcse,xcsg)
+!$acc declare create(xocmg,xocms,xcge,xcgg)
+!$acc declare create(xobmg,xobms)
+!$acc declare create(radar_debug)
+!$acc declare create(xmu_g,xmu_s)
+!$acc declare create(simpson,xdts)
+!$acc declare create(xdtg)
+!$acc declare create(k_w)
+!$acc declare create(m_w_0,m_i_0,mixingrulestring_s,matrixstring_s,inclusionstring_s,hoststring_s)
+!$acc declare create(hostmatrixstring_s,hostinclusionstring_s,mixingrulestring_g,matrixstring_g)
+!$acc declare create(inclusionstring_g,hoststring_g,hostmatrixstring_g,hostinclusionstring_g)
+!$acc declare create(xam_g,xam_s,xcre,xam_r)
 
  double precision,parameter,public:: melt_outside_s = 0.9d0
  double precision,parameter,public:: melt_outside_g = 0.9d0
@@ -185,6 +199,12 @@
  xoamg = 1./xam_g
  xobmg = 1./xbm_g
  xocmg = xoamg**xobmg
+!$acc update device(pi5, lamda4, xxdg, xxds, xcrg, xbm_g, xbm_s, xcse, xcsg, &
+!$acc xocmg, xocms, xcge, xcgg, xobmg, xobms, xmu_g, xmu_s, simpson, xdts, &
+!$acc xdtg, k_w, m_w_0, m_i_0, mixingrulestring_s, matrixstring_s, &
+!$acc inclusionstring_s, hoststring_s, hostmatrixstring_s, hostinclusionstring_s, &
+!$acc mixingrulestring_g, matrixstring_g, inclusionstring_g, hoststring_g, &
+!$acc hostmatrixstring_g, hostinclusionstring_g, xam_g, xam_s, xcre, xam_r)
 
  end subroutine radar_init
 
