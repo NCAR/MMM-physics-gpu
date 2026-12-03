@@ -508,10 +508,13 @@
 !----------------------------------------------------------------
 ! initialize the large scale variables
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its, ite
      mstep(i) = 1
      flgcld(i) = .true.
    enddo
+!$acc end parallel
 !
 !  do k = kts, kte
 !    do i = its, ite
@@ -545,6 +548,8 @@
    dldti=cvap-cice
    xai=-dldti/rv
    xbi=xai+hsub/(rv*ttp)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(tr)
    do k = kts, kte
      do i = its, ite
        tr=ttp/t(i,k)
@@ -565,6 +570,7 @@
        rh(i,k,2) = max(q(i,k) / qsat(i,k,2),qmin)
      enddo
    enddo
+!$acc end parallel
 !
 !----------------------------------------------------------------
 ! initialize the variables for microphysical physics
