@@ -61,6 +61,14 @@
     rsloper3max,rslopes3max,rslopeg3max
 
  real(kind=kind_phys),public,save:: pidn0s,pidnc
+!$acc declare create(n0g, pi)
+!$acc declare create(rslopermax,rslopesmax,rslopegmax)
+!$acc declare create(rsloperbmax,rslopesbmax,rslopegbmax)
+!$acc declare create(rsloper2max,rslopes2max,rslopeg2max)
+!$acc declare create(rsloper3max,rslopes3max,rslopeg3max)
+!$acc declare create(pidn0r,pidn0s,pidn0g)
+!$acc declare create(pvtr,pvts,bvtg)
+!$acc declare create(pvtg)
 
 
  contains
@@ -166,6 +174,10 @@
  rsloper3max = rsloper2max * rslopermax
  rslopes3max = rslopes2max * rslopesmax
  rslopeg3max = rslopeg2max * rslopegmax
+!$acc update device(n0g, pi, rslopermax, rslopesmax, rslopegmax, &
+!$acc rsloperbmax, rslopesbmax, rslopegbmax, rsloper2max, rslopes2max, &
+!$acc rslopeg2max, rsloper3max, rslopes3max, rslopeg3max, pidn0r, pidn0s, &
+!$acc pidn0g, pvtr, pvts, bvtg, pvtg)
 
 !+---+-----------------------------------------------------------------+
 !.. Set these variables needed for computing radar reflectivity.  These
