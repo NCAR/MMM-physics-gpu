@@ -251,6 +251,8 @@
    komax = 0
    taufb = 0.0
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
        vtj(i,k) = t1(i,k)  * (1.+fv_*q1(i,k))
@@ -271,17 +273,27 @@
 
      enddo
    enddo
+!$acc end parallel
 
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      zlowtop(i) = 2. * var(i)
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      kloop1(i) = .true.
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kts+1,kte
+!$acc loop gang vector
      do i = its,ite
        if(zlowtop(i) .gt. 0.) then
        if (kloop1(i).and.zl(i,k)-zl(i,1).ge.zlowtop(i)) then
@@ -291,25 +303,35 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
    kpblmax = kte
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      kbl(i) = klowtop(i)
      kbl(i) = max(min(kbl(i),kpblmax),kpblmin)
    enddo
+!$acc end parallel
 !
 ! determine the level of maximum orographic height
 !
    komax(:) = kbl(:)
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      delks(i)  = 1.0 / (prsi(i,1) - prsi(i,kbl(i)))
      delks1(i) = 1.0 / (prsl(i,1) - prsl(i,kbl(i)))
    enddo
+!$acc end parallel
 !
 ! compute low level averages within pbl
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kts,kpblmax
+!$acc loop gang vector private(rcsks,rdelks)
      do i = its,ite
        if (k.lt.kbl(i)) then
          rcsks     = del(i,k) * delks(i)
@@ -320,12 +342,15 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 ! figure out low-level horizontal wind direction 
 !
 ! nwd  1   2   3   4   5   6   7   8
 ! wd   w   s  sw  nw   e   n  ne  se
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(idir,nwd,wdir)
    do i = its,ite                      
      oa4(i,1) = oa2d1(i)
      oa4(i,2) = oa2d2(i)
@@ -360,9 +385,12 @@
      dxy(i)  = dxy4(i,MOD(nwd-1,4)+1)
      dxyp(i) = dxy4p(i,MOD(nwd-1,4)+1)
    enddo
+!$acc end parallel
 !                                                                       
 ! saving richardson number in usqj for migwdi                       
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(bvf2,dw2,rdz,shr2,tem1,tem2,ti)
    do k = kts,kte-1                                                     
      do i = its,ite                                                     
        ti        = 2.0 / (t1(i,k)+t1(i,k+1))                                
@@ -376,14 +404,20 @@
        bnv2(i,k) = 2.0*g_*rdz*(vtk(i,k+1)-vtk(i,k))/(vtk(i,k+1)+vtk(i,k))
      enddo                                                          
    enddo                                                             
+!$acc end parallel
 !
 ! compute the "low level" or 1/3 wind magnitude (m/s)                
 !                                                                       
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite                                                       
      ulow(i) = max(sqrt(ubar(i)*ubar(i) + vbar(i)*vbar(i)), 1.0)
      rulow(i) = 1./ulow(i)
    enddo                                                             
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte-1                                                    
      do i = its,ite                                                   
        velco(i,k) = 0.5 * ((u1(i,k)+u1(i,k+1)) * ubar(i)                       &
@@ -394,33 +428,47 @@
        endif
      enddo                                                          
    enddo                                                             
+!$acc end parallel
 !                                                                       
 ! no drag when critical level in the base layer                        
 !                                                                       
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite                                                       
      ldrag(i) = velco(i,1).le.0.                                    
    enddo                                                             
+!$acc end parallel
 !
 !  no drag when velco.lt.0                                               
 !                                                                       
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kpblmin,kpblmax
+!$acc loop gang vector
      do i = its,ite                                                    
        if (k .lt. kbl(i)) ldrag(i) = ldrag(i).or. velco(i,k).le.0.
      enddo                                                          
    enddo                                                             
+!$acc end parallel
 !                                                                       
 ! the low level weighted average ri is stored in usqj(1,1; im)      
 ! the low level weighted average n**2 is stored in bnv2(1,1; im)    
 ! this is called bnvl2 in phy_gwd_alpert_sub not bnv2                           
 ! rdelks (del(k)/delks) vert ave factor so we can * instead of /    
 !                                                                       
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(wtkbj)
    do i = its,ite                                                       
      wtkbj     = (prsl(i,1)-prsl(i,2)) * delks1(i)
      bnv2(i,1) = wtkbj * bnv2(i,1)                                
      usqj(i,1) = wtkbj * usqj(i,1)                                
    enddo                                                             
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kpblmin,kpblmax                                                
+!$acc loop gang vector private(rdelks)
      do i = its,ite                                                    
        if (k .lt. kbl(i)) then
          rdelks    = (prsl(i,k)-prsl(i,k+1)) * delks1(i)
@@ -429,21 +477,30 @@
        endif
      enddo                                                          
    enddo                                                             
+!$acc end parallel
 !                                                                       
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite                                                       
      ldrag(i) = ldrag(i) .or. bnv2(i,1).le.0.0                         
      ldrag(i) = ldrag(i) .or. ulow(i).eq.1.0                           
      ldrag(i) = ldrag(i) .or. var(i) .le. 0.0
    enddo                                                             
+!$acc end parallel
 !                                                                       
 ! set all ri low level values to the low level value          
 !                                                                       
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kpblmin,kpblmax
      do i = its,ite                                                    
        if (k .lt. kbl(i)) usqj(i,k) = usqj(i,1)
      enddo                                                          
    enddo                                                             
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite 
      if (.not.ldrag(i))   then   
        bnv(i) = sqrt( bnv2(i,1) )                                  
@@ -453,12 +510,15 @@
        yn(i)  = vbar(i) * rulow(i)
      endif
    enddo
+!$acc end parallel
 !
 ! compute the base level stress and store it in taub
 ! calculate enhancement factor, number of mountains & aspect        
 ! ratio const. use simplified relationship between standard            
 ! deviation & critical hgt                                          
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(efact,gfobnv,tem)
    do i = its,ite                                                       
      if (.not. ldrag(i))   then   
        efact    = (oa(i) + 2.) ** (ce*fr(i)/frc)                         
@@ -475,17 +535,24 @@
        yn(i)   = 0.0                                             
      endif                                                         
    enddo                                                             
+!$acc end parallel
 !                                                                       
 ! now compute vertical structure of the stress.
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kpblmax
      do i = its,ite
        if (k .le. kbl(i)) taup(i,k) = taub(i)
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32) private(kp1)
+!$acc loop seq
    do k = kpblmin, kte-1                   ! vertical level k loop!
      kp1 = k + 1
+!$acc loop gang vector
      do i = its,ite
 !
 ! unstablelayer if ri < ric
@@ -500,6 +567,7 @@
        endif
      enddo
 !
+!$acc loop gang vector private(fro,hd,rim,tem,tem1,tem2,temc,temv)
      do i = its,ite
        if (k .ge. kbl(i) .and. (.not. ldrag(i)))   then   
          if (.not.icrilv(i) .and. taup(i,k) .gt. 0.0 ) then
@@ -530,14 +598,20 @@
        endif
      enddo      
    enddo
+!$acc end parallel
 !
    if (lcap.lt.kte) then                                               
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
      do klcap = lcapp1,kte                                          
        do i = its,ite                                                 
          taup(i,klcap) = prsi(i,klcap) / prsi(i,lcap) * taup(i,lcap)      
        enddo                                                       
-     enddo                                                          
+     enddo   
+!$acc end parallel                                                       
    endif                                                             
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(fbdcd,fbdke,fbdpe,kblk,tautem,zblk)
    do i = its,ite
      if (.not.ldrag(i)) then
 !
@@ -579,20 +653,27 @@
        endif
      endif
    enddo 
+!$acc end parallel
 !                                                                       
 ! calculate - (g)*d(tau)/d(pressure) and deceleration terms dtaux, dtauy
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte                                                       
      do i = its,ite                                                       
        taud(i,k) = 1. * (taup(i,k+1) - taup(i,k)) * g_ / del(i,k)
      enddo                                                             
    enddo                                                             
+!$acc end parallel
 !                                                                       
 ! if the gravity wave drag would force a critical line             
 ! in the lower ksmm1 layers during the next deltim timestep,     
 ! then only apply drag until that critical line is reached.        
 !                                                                       
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kts,kpblmax-1                                                    
+!$acc loop gang vector
      do i = its,ite                                                    
        if (k .le. kbl(i)) then
          if (taud(i,k).ne.0.)                                                   &
@@ -600,13 +681,20 @@
        endif
      enddo                                                          
    enddo                                                             
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite 
      dusfc(i) = 0.
      dvsfc(i) = 0.
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kts,kte                                                       
+!$acc loop gang vector private(dtaux,dtauy)
      do i = its,ite 
        taud(i,k) = taud(i,k) * dtfac(i)                              
        dtaux = taud(i,k) * xn(i)
@@ -619,14 +707,20 @@
        dvsfc(i)  = dvsfc(i) + dtauy * del(i,k)
      enddo                                                          
    enddo                                                             
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      dusfc(i) = (-1./g_) * dusfc(i)
      dvsfc(i) = (-1./g_) * dvsfc(i)
    enddo
+!$acc end parallel
 !
 ! rotate tendencies from zonal/meridional back to model grid
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
       do i = its,ite
          rublten(i,k) = rublten(i,k)+dudt(i,k)*cosa(i) + dvdt(i,k)*sina(i)
@@ -635,10 +729,14 @@
          dtauy3d(i,k) =-dtaux2d(i,k)*sina(i) + dtauy2d(i,k)*cosa(i)
      enddo
    enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
       dusfcg(i) = dusfc(i)*cosa(i) + dvsfc(i)*sina(i)
       dvsfcg(i) =-dusfc(i)*sina(i) + dvsfc(i)*cosa(i)
    enddo
+!$acc end parallel
    return                                                            
    end subroutine bl_gwdo_run
 
