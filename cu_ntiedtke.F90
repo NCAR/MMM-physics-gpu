@@ -46,7 +46,6 @@
  real(kind=kind_phys):: ralfdcp
  real(kind=kind_phys):: vtmpc1
  real(kind=kind_phys):: zrg
-!$acc declare create(alf,als,alv,cpd,g,rd,rv,rcpd,c2es,c5les,c5ies,r5alvcp,r5alscp,ralvdcp,ralsdcp,ralfdcp,vtmpc1,zrg)
 
  logical,parameter:: nonequil = .true.
  logical,parameter:: lmfpen   = .true.
@@ -118,7 +117,6 @@
  vtmpc1  = con_rv/con_rd-1.0
  zrg     = 1.0/con_grav
 
-!$acc update device(alf,als,alv,cpd,g,rd,rv,rcpd,c2es,c5les,c5ies,r5alvcp,r5alscp,ralvdcp,ralsdcp,ralfdcp,vtmpc1,zrg)
  errmsg = 'cu_ntiedtke_init OK'
  errflg = 0
 
@@ -230,8 +228,6 @@
 !  set scale-dependency factor when dx is < 15 km
 !
       dxref = 15000.
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do j=1,lq
       if (dx(j).lt.dxref) then
           scale_fac(j) = (1.06133+log(dxref/dx(j)))**3
@@ -241,12 +237,9 @@
           scale_fac2(j) = 1.
       end if
       end do
-!$acc end parallel
 !
 !  masv flux diagnostics.
 !
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do j=1,lq
         zrain(j)=0.0
         locum(j)=.false.
@@ -256,14 +249,10 @@
         phhfl(j)=hfx(j)
         pgeoh(j,km1)=g*pzz(j,km1)
       end do
-!$acc end parallel
 !
 !     convert model variables for mflux scheme
 !
-!$acc parallel vector_length(32)
-!$acc loop seq
       do k=1,km
-!$acc loop gang vector private(tt,zcor,zew,zqs)
         do j=1,lq
           pcte(j,k)=0.0
           pvom(j,k)=0.0
@@ -287,7 +276,6 @@
           ztt(j,k) =ptte(j,k)
         end do
       end do
-!$acc end parallel
 !
 !-----------------------------------------------------------------------
 !*    2.     call 'cumastrn'(master-routine for cumulus parameterization)
@@ -305,10 +293,7 @@
 !
 !     to include the cloud water and cloud ice detrained from convection
 !
-!$acc parallel vector_length(32)
-!$acc loop seq
       do k=1,km
-!$acc loop gang vector private(fice,fliq)
       do j=1,lq
       if(pcte(j,k).gt.0.) then
         fliq=foealfa(ztp1(j,k))
@@ -318,38 +303,26 @@
       endif
       end do
       end do
-!$acc end parallel
 !
-!$acc parallel vector_length(32)
-!$acc loop seq
       do k=1,km
-!$acc loop gang vector
         do j=1,lq
           pt(j,k)=  ztp1(j,k)+(ptte(j,k)-ztt(j,k))*ztmst
           zqp1(j,k)=zqp1(j,k)+(pqte(j,k)-zqq(j,k))*ztmst
           pqv(j,k)=zqp1(j,k)/(1.0-zqp1(j,k))
         end do
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do j=1,lq
         zprecc(j)=amax1(0.0,(prsfc(j)+pssfc(j))*ztmst)
       end do
-!$acc end parallel
 
       if (lmfdudv) then
-!$acc parallel vector_length(32)
-!$acc loop seq
         do k=1,km
-!$acc loop gang vector
           do j=1,lq
             pu(j,k)=pu(j,k)+pvom(j,k)*ztmst
             pv(j,k)=pv(j,k)+pvol(j,k)*ztmst
           end do
         end do
-!$acc end parallel
       endif
 !
       errmsg = 'cu_ntiedtke_run OK'
@@ -524,19 +497,13 @@
 
 !*         (b) assign the first guess mass flux at cloud base
 !              ------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector
        do jl=1,klon
          zdhpbl(jl)=0.0
          upbl(jl) = 0.0
          idtop(jl)=0
        end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
        do jk=2,klev
-!$acc loop gang vector private(wspeed)
        do jl=1,klon
          if(jk.ge.kcbot(jl) .and. ldcum(jl)) then
             zdhpbl(jl)=zdhpbl(jl)+(alv*pqte(jl,jk)+cpd*ptte(jl,jk))&
@@ -548,10 +515,7 @@
          end if
        end do
        end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,zdh,zdqmin,zmfmax,zqumqe)
       do jl=1,klon
         if(ldcum(jl)) then
            ikb=kcbot(jl)
@@ -575,7 +539,6 @@
            zmfub(jl) = 0.
         end if
       end do
-!$acc end parallel
 !------------------------------------------------------
 !*    4.0   determine cloud ascent for entraining plume
 !------------------------------------------------------
@@ -596,8 +559,6 @@
 !*     (b) check cloud depth and change entrainment rate accordingly
 !          calculate precipitation rate (for downdraft calculation)
 !------------------------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,itopm2,zpbmpt)
       do jl=1,klon
         if ( ldcum(jl) ) then
           ikb = kcbot(jl)
@@ -609,22 +570,14 @@
         end if
         zrfl(jl)=zdmfup(jl,1)
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=2,klev
-!$acc loop gang vector
         do jl=1,klon
           zrfl(jl)=zrfl(jl)+zdmfup(jl,jk)
         end do
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk = 1,klev
-!$acc loop gang vector
       do jl = 1,klon
         pmfd(jl,jk) = 0.
         zmfds(jl,jk) = 0.
@@ -633,7 +586,6 @@
         zdpmel(jl,jk) = 0.
       end do
       end do
-!$acc end parallel
 
 !-----------------------------------------
 !*    6.0   cumulus downdraft calculations
@@ -668,8 +620,6 @@
 !-- 6.1 recalculate cloud base massflux from a cape closure
 !       for deep convection (ktype=1)
 !
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,ikt)
       do jl=1,klon
       if(ldcum(jl) .and. ktype(jl) .eq. 1) then
         ikb = kcbot(jl)
@@ -691,12 +641,8 @@
         end if
       end if
       end do
-!$acc end parallel
 !
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk = 1 , klev
-!$acc loop gang vector private(ikb,llo1,zdp,zdz)
       do jl = 1 , klon
         llo1 = ldcum(jl) .and. ktype(jl) .eq. 1
         if ( llo1 .and. jk <= kcbot(jl) .and. jk > kctop(jl) ) then
@@ -719,10 +665,7 @@
         end if
       end do
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,ikt,zmfmax,ztau)
       do jl=1,klon
        if(ldcum(jl).and.ktype(jl).eq.1) then
            ikb = kcbot(jl)
@@ -744,13 +687,10 @@
            zmfub1(jl)=min(zmfub1(jl),zmfmax)
        end if
       end do
-!$acc end parallel
 !
 !*  6.2   recalculate convective fluxes due to effect of
 !         downdrafts on boundary layer moist static energy budget (ktype=2)
 !--------------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,zdh,zdqmin,zeps,zmfmax,zqumqe)
        do jl=1,klon
          if(ldcum(jl) .and. ktype(jl) .eq. 2) then
            ikb=kcbot(jl)
@@ -783,14 +723,10 @@
          end if
 
        end do
-!$acc end parallel
 
 !*  6.4   scaling the downdraft mass flux
 !---------------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop seq
        do jk=1,klev
-!$acc loop gang vector private(zfac)
        do jl=1,klon
         if( ldcum(jl) ) then
            zfac=zmfub1(jl)/max(zmfub(jl),cmfcmin)
@@ -802,20 +738,13 @@
         end if
        end do
        end do
-!$acc end parallel
 
 !*  6.5   scaling the updraft mass flux
 ! --------------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector
     do jl = 1,klon
       if ( ldcum(jl) ) zmfs(jl) = zmfub1(jl)/max(cmfcmin,zmfub(jl))
     end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = 2 , klev
-!$acc loop gang vector private(ikb,zdz,zmfmax)
       do jl = 1,klon
         if ( ldcum(jl) .and. jk >= kctop(jl)-1 ) then
           ikb = kcbot(jl)
@@ -830,11 +759,7 @@
         end if
       end do
     end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = 2 , klev
-!$acc loop gang vector
       do jl = 1,klon
         if ( ldcum(jl) .and. jk <= kcbot(jl) .and. jk >= kctop(jl)-1 ) then
           pmfu(jl,jk) = pmfu(jl,jk)*zmfs(jl)
@@ -847,12 +772,9 @@
         end if
       end do
     end do
-!$acc end parallel
 
 !*    6.6  if ktype = 2, kcbot=kctop is not allowed
 ! ---------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector
     do jl = 1,klon
       if ( ktype(jl) == 2 .and. &
            kcbot(jl) == kctop(jl) .and. kcbot(jl) >= klev-1 ) then
@@ -860,11 +782,8 @@
         ktype(jl) = 0
       end if
     end do
-!$acc end parallel
 
     if ( .not. lmfscv .or. .not. lmfpen ) then
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl = 1,klon
         llo2(jl) = .false.
         if ( (.not. lmfscv .and. ktype(jl) == 2) .or. &
@@ -873,23 +792,16 @@
           ldcum(jl) = .false.
         end if
       end do
-!$acc end parallel
     end if
 
 !*   6.7  set downdraft mass fluxes to zero above cloud top
 !----------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector
     do jl = 1,klon
       if ( loddraf(jl) .and. idtop(jl) <= kctop(jl) ) then
         idtop(jl) = kctop(jl) + 1
       end if
     end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = 2 , klev
-!$acc loop gang vector
       do jl = 1,klon
         if ( loddraf(jl) ) then
           if ( jk < idtop(jl) ) then
@@ -904,7 +816,6 @@
         end if
       end do
     end do
-!$acc end parallel
 !----------------------------------------------------------
 !*    7.0      determine final convective fluxes in 'cuflx'
 !----------------------------------------------------------
@@ -920,17 +831,11 @@
      &  ,  prain,    pmfdde_rate, pmflxr, pmflxs )
 
 ! some adjustments needed
-!$acc parallel vector_length(32)
-!$acc loop gang vector
     do jl=1,klon
       zmfs(jl) = 1.
       zmfuub(jl)=0.
     end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = 2 , klev
-!$acc loop gang vector private(zmfmax)
       do jl = 1,klon
         if ( loddraf(jl) .and. jk >= idtop(jl)-1 ) then
           zmfmax = pmfu(jl,jk)*0.98
@@ -940,12 +845,8 @@
         end if
       end do
     end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = 2 , klev
-!$acc loop gang vector
       do jl = 1 , klon
         if ( zmfs(jl) < 1. .and. jk >= idtop(jl)-1 ) then
           pmfd(jl,jk) = pmfd(jl,jk)*zmfs(jl)
@@ -958,12 +859,8 @@
         end if
       end do
     end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = 2 , klev - 1
-!$acc loop gang vector private(zerate)
       do jl = 1, klon
         if ( loddraf(jl) .and. jk >= idtop(jl)-1 ) then
           zerate = -pmfd(jl,jk) + pmfd(jl,jk-1) + pmfdde_rate(jl,jk)
@@ -982,11 +879,8 @@
         end if
       end do
     end do
-!$acc end parallel
 
 ! avoid negative humidities at ddraught top
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ik,jk)
     do jl = 1,klon
       if ( loddraf(jl) ) then
         jk = idtop(jl)
@@ -996,14 +890,10 @@
         end if
       end if
     end do
-!$acc end parallel
 
 ! avoid negative humidities near cloud top because gradient of precip flux
 ! and detrainment / liquid water flux are too large
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = 2 , klev
-!$acc loop gang vector private(zdz,zmfa)
       do jl = 1, klon
         if ( ldcum(jl) .and. jk >= kctop(jl)-1 .and. jk < kcbot(jl) ) then
           zdz = ztmst*g/(paph(jl,jk+1)-paph(jl,jk))
@@ -1020,15 +910,11 @@
         if ( abs(pmfd(jl,jk-1)) < 1.0e-20 ) pmfdde_rate(jl,jk) = 0.
       end do
     end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
     do jl=1,klon
       prsfc(jl) = pmflxr(jl,klev+1)
       pssfc(jl) = pmflxs(jl,klev+1)
     end do
-!$acc end parallel
 
 !----------------------------------------------------------------
 !*    8.0      update tendencies for t and q in subroutine cudtdq
@@ -1041,11 +927,8 @@
 !*    9.0      update tendencies for u and u in subroutine cududv
 !----------------------------------------------------------------
       if(lmfdudv) then
-!$acc parallel vector_length(32) private(ik)
-!$acc loop seq
       do jk = klev-1 , 2 , -1
         ik = jk + 1
-!$acc loop gang vector private(ikb,pgf_u,pgf_v,zderate,zerate,zfac,zmfa)
         do jl = 1,klon
           if ( ldcum(jl) ) then
             if ( jk == kcbot(jl) .and. ktype(jl) < 3 ) then
@@ -1086,14 +969,10 @@
           end if
         end do
       end do
-!$acc end parallel
 
       if(lmfdd) then
-!$acc parallel vector_length(32) private(ik)
-!$acc loop seq
       do jk = 3 , klev
         ik = jk - 1
-!$acc loop gang vector private(zerate,zmfa)
         do jl = 1,klon
           if ( ldcum(jl) ) then
             if ( jk == idtop(jl) ) then
@@ -1110,16 +989,12 @@
           end if
         end do
       end do
-!$acc end parallel
       end if
 !   --------------------------------------------------
 !   rescale massfluxes for stability in Momentum
 !------------------------------------------------------------------------
       zmfs(:) = 1.
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk = 2 , klev
-!$acc loop gang vector private(zmfmax)
         do jl = 1, klon
           if ( ldcum(jl) .and. jk >= kctop(jl)-1 ) then
             zmfmax = (paph(jl,jk)-paph(jl,jk-1))*zcons
@@ -1129,11 +1004,7 @@
           end if
         end do
       end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk = 1 , klev
-!$acc loop gang vector
         do jl = 1, klon
           zmfuus(jl,jk) = pmfu(jl,jk)
           zmfdus(jl,jk) = pmfd(jl,jk)
@@ -1143,36 +1014,25 @@
           end if
         end do
       end do
-!$acc end parallel
 !*  9.1          update u and v in subroutine cududvn
 !-------------------------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop seq
      do jk = 1 , klev
-!$acc loop gang vector
         do jl = 1, klon
           ztenu(jl,jk) = pvom(jl,jk)
           ztenv(jl,jk) = pvol(jl,jk)
         end do
       end do
-!$acc end parallel
 
       call cududvn(klon,klev,itopm2,ktype,kcbot,kctop, &
                   ldcum,ztmst,paph,puen,pven,zmfuus,zmfdus,zuu,  &
                   zud,zvu,zvd,pvom,pvol)
 
 !  calculate KE dissipation
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl = 1, klon
         zsum12(jl) = 0.
         zsum22(jl) = 0.
       end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop seq
         do jk = 1 , klev
-!$acc loop gang vector private(zduten,zdvten,zdz)
           do jl = 1, klon
             zuv2(jl,jk) = 0.
             if ( ldcum(jl) .and. jk >= kctop(jl)-1 ) then
@@ -1186,11 +1046,7 @@
             end if
           end do
         end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop seq
         do jk = 1 , klev
-!$acc loop gang vector private(ztdis)
           do jl = 1, klon
             if ( ldcum(jl) .and. jk>=kctop(jl)-1 ) then
               ztdis = rcpd*zsum12(jl)*zuv2(jl,jk)/max(1.e-15,zsum22(jl))
@@ -1198,7 +1054,6 @@
             end if
           end do
         end do
-!$acc end parallel
 
       end if
 
@@ -1207,10 +1062,7 @@
 ! NEED TO SET SOME VARIABLES A POSTERIORI TO ZERO
 ! ---------------------------------------------------
     if ( .not. lmfscv .or. .not. lmfpen ) then
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk = 2 , klev
-!$acc loop gang vector
         do jl = 1, klon
           if ( llo2(jl) .and. jk >= kctop(jl)-1 ) then
             ptu(jl,jk) = pten(jl,jk)
@@ -1221,16 +1073,12 @@
           end if
         end do
       end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl = 1, klon
         if ( llo2(jl) ) then
           kctop(jl) = klev - 1
           kcbot(jl) = klev - 1
         end if
       end do
-!$acc end parallel
     end if
 
       return
@@ -1299,8 +1147,6 @@
 !*             find level of maximum vertical velocity
 ! -----------------------------------------------------------
       do jk=2,klev
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         ptenh(jl,jk)=(max(cpd*pten(jl,jk-1)+pgeo(jl,jk-1), &
      &             cpd*pten(jl,jk)+pgeo(jl,jk))-pgeoh(jl,jk))*rcpd
@@ -1309,24 +1155,18 @@
         zph(jl)=paph(jl,jk)
         loflag(jl)=.true.
       end do
-!$acc end parallel
 
       if ( jk >= klev-1 .or. jk < 2 ) cycle
       ik=jk
       icall=0
       call cuadjtqn(klon,klev,ik,zph,ptenh,pqsenh,loflag,icall)
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         pqenh(jl,jk)=min(pqen(jl,jk-1),pqsen(jl,jk-1)) &
      &            +(pqsenh(jl,jk)-pqsen(jl,jk-1))
         pqenh(jl,jk)=max(pqenh(jl,jk),0.)
       end do
-!$acc end parallel
       end do
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         ptenh(jl,klev)=(cpd*pten(jl,klev)+pgeo(jl,klev)- &
      &                pgeoh(jl,klev))*rcpd
@@ -1336,24 +1176,16 @@
         klwmin(jl)=klev
         zwmax(jl)=0.
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=klevm1,2,-1
-!$acc loop gang vector private(zzs)
       do jl=1,klon
         zzs=max(cpd*ptenh(jl,jk)+pgeoh(jl,jk), &
      &        cpd*ptenh(jl,jk+1)+pgeoh(jl,jk+1))
         ptenh(jl,jk)=(zzs-pgeoh(jl,jk))*rcpd
       end do
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=klev,3,-1
-!$acc loop gang vector
       do jl=1,klon
         if(pverv(jl,jk).lt.zwmax(jl)) then
            zwmax(jl)=pverv(jl,jk)
@@ -1361,16 +1193,12 @@
         end if
       end do
       end do
-!$acc end parallel
 !-----------------------------------------------------------
 !*    2.0      initialize values for updrafts and downdrafts
 !-----------------------------------------------------------
-!$acc parallel vector_length(32) private(ik)
-!$acc loop seq
       do jk=1,klev
       ik=jk-1
       if(jk.eq.1) ik=1
-!$acc loop gang vector
       do jl=1,klon
       ptu(jl,jk)=ptenh(jl,jk)
       ptd(jl,jk)=ptenh(jl,jk)
@@ -1384,7 +1212,6 @@
       klab(jl,jk)=0
       end do
       end do
-!$acc end parallel
       return
       end subroutine cuinin
 
@@ -1488,8 +1315,6 @@
       real(kind=kind_phys),dimension(klon,klev):: zbuo,abuoy,plude
 
 !--------------------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         kcbot(jl)=klev
         kctop(jl)=klev
@@ -1498,17 +1323,13 @@
         wbase(jl)=0.
         ldcum(jl)=.false.
       end do
-!$acc end parallel
 
 !-----------------------------------------------------------
 ! let's do test,and check the shallow convection first
 ! the first level is klev
 ! define deltat and deltaq
 !-----------------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=1,klev
-!$acc loop gang vector
       do jl=1,klon
           plu(jl,jk)=culu(jl,jk)  ! parcel liquid water
           ptu(jl,jk)=cutu(jl,jk)  ! parcel temperature
@@ -1523,24 +1344,18 @@
          abuoy(jl,jk)=0.0
       end do
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
          zqold(jl) = 0.
          lldcum(jl) = .false.
          loflag(jl) = .true.
       end do
-!$acc end parallel
 
 ! check the levels from lowest level to second top level
       do jk=klevm1,2,-1
 
 ! define the variables at the first level
       if(jk .eq. klevm1) then
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(conw,deltq,deltt,part1,part2,rho,root)
       do jl=1,klon
         rho=pap(jl,klev)/ &
      &         (rd*(pten(jl,klev)*(1.+vtmpc1*pqen(jl,klev))))
@@ -1565,23 +1380,17 @@
           loflag(jl) = .false.
         end if
       end do
-!$acc end parallel
       end if
 
       is=0
-!$acc parallel vector_length(32)
-!$acc loop gang vector reduction(+:is)
       do jl=1,klon
          if(loflag(jl))then
             is=is+1
          endif
       enddo
-!$acc end parallel
       if(is.eq.0) exit
 
 ! the next levels, we use the variables at the first level as initial values
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
       if(loflag(jl)) then
         eta(jl) = 0.8/(pgeo(jl,jk)*zrg)+2.e-4
@@ -1597,13 +1406,10 @@
         zph(jl)=paph(jl,jk)
       end if
       end do
-!$acc end parallel
 ! check if the parcel is saturated
       ik=jk
       icall=1
       call cuadjtqn(klon,klev,ik,zph,ptu,pqu,loflag,icall)
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(abot,atop1,atop2,ik,ikb,zalfaw,zcor,zdp,zdq,zdqsdt,zdtdp,zesdp,zfac,zfaci,zfacw,zlglac,zpdiffbot,zpdifftop,zqsu)
       do jl=1,klon
         if( loflag(jl) ) then
           zdq = max((zqold(jl) - pqu(jl,jk)),0.)
@@ -1673,12 +1479,9 @@
           end if
         end if
       end do
-!$acc end parallel
 
       end do ! end all the levels
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,ikt)
       do jl=1,klon
         ikb = kcbot(jl)
         ikt = kctop(jl)
@@ -1698,12 +1501,8 @@
             wbase(jl) = 0.
         end if
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=klev,1,-1
-!$acc loop gang vector private(ikt)
        do jl=1,klon
            ikt = kctop(jl)
            if(jk .ge. ikt)then
@@ -1714,7 +1513,6 @@
            end if
        end do
       end do
-!$acc end parallel
 
 !-----------------------------------------------------------
 ! next, let's check the deep convection
@@ -1725,28 +1523,18 @@
 ! assume the mix-layer is 60hPa
       deltt = 0.2
       deltq = 1.0e-4
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         deepflag(jl) = .false.
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=klev,1,-1
-!$acc loop gang vector
        do jl=1,klon
          if((paph(jl,klev+1)-paph(jl,jk)) .lt. 350.e2) itoppacel(jl) = jk
        end do
       end do
-!$acc end parallel
 
       do levels=klevm1-1,klev/2+1,-1 ! loop starts
-!$acc parallel vector_length(32)
-!$acc loop seq
         do jk=1,klev
-!$acc loop gang vector
           do jl=1,klon
              plu(jl,jk)=0.0  ! parcel liquid water
              ptu(jl,jk)=0.0  ! parcel temperature
@@ -1761,10 +1549,7 @@
              klab(jl,jk)=0
           end do
         end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
         do jl=1,klon
            kcbot(jl)    =  levels
            kctop(jl)    =  levels
@@ -1773,25 +1558,19 @@
            resetflag(jl)= .false.
            loflag(jl)   = (.not. deepflag(jl)) .and. (levels.ge.itoppacel(jl))
         end do
-!$acc end parallel
 
 ! start the inner loop to search the deep convection points
       do jk=levels,2,-1
         is=0
-!$acc parallel vector_length(32)
-!$acc loop gang vector reduction(+:is)
         do jl=1,klon
          if(loflag(jl))then
             is=is+1
          endif
         enddo
-!$acc end parallel
         if(is.eq.0) exit
 
 ! define the variables at the departure level
         if(jk .eq. levels) then
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(dp,nk,pmix,qmix,tmix,zmix)
           do jl=1,klon
           if(loflag(jl)) then
             if((paph(jl,klev+1)-paph(jl,jk)) < 60.e2) then
@@ -1828,12 +1607,9 @@
             zbuo(jl,jk+1)=(vptu(jl,jk+1)-vten(jl,jk+1))/vten(jl,jk+1)
           end if
           end do
-!$acc end parallel
         end if
 
 ! the next levels, we use the variables at the first level as initial values
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(fscale)
         do jl=1,klon
            if(loflag(jl)) then
 ! define the fscale
@@ -1851,14 +1627,11 @@
              zph(jl)=paph(jl,jk)
            end if
         end do
-!$acc end parallel
 ! check if the parcel is saturated
         ik=jk
         icall=1
         call cuadjtqn(klon,klev,ik,zph,ptu,pqu,loflag,icall)
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(abot,atop1,atop2,ik,ikb,zalfaw,zcor,zdp,zdq,zdqsdt,zdtdp,zesdp,zfac,zfaci,zfacw,zlglac,zpdiffbot,zpdifftop,zqsu)
       do jl=1,klon
         if( loflag(jl) ) then
           zdq = max((zqold(jl) - pqu(jl,jk)),0.)
@@ -1927,13 +1700,10 @@
           end if
         end if
       end do
-!$acc end parallel
 
       end do ! end all the levels
 
       needreset = .false.
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,ikt,needreset)
       do jl=1,klon
         ikb = kcbot(jl)
         ikt = kctop(jl)
@@ -1950,13 +1720,9 @@
          resetflag(jl)= .true.
         end if
       end do
-!$acc end parallel
 
       if(needreset) then
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=klev,1,-1
-!$acc loop gang vector private(ikb,ikt)
         do jl=1,klon
           if(resetflag(jl)) then
             ikt = kctop(jl)
@@ -1976,7 +1742,6 @@
           end if
         end do
       end do
-!$acc end parallel
       end if
 
       end do ! end all cycles
@@ -2136,8 +1901,6 @@
 !     2.        set default values
 !---------------------------------
       llo3 = .false.
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         zluold(jl)=0.
         wup(jl)=0.
@@ -2150,13 +1913,9 @@
           pqu(jl,klev) = 0.
         end if
       end do
-!$acc end parallel
 
  ! initialize variout quantities
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=1,klev
-!$acc loop gang vector
       do jl=1,klon
           if(jk.ne.kcbot(jl)) plu(jl,jk)=0.
           pmfu(jl,jk)=0.
@@ -2175,19 +1934,13 @@
           if(.not.ldcum(jl).and.paph(jl,jk).lt.4.e4) kctop0(jl)=jk
       end do
       end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl = 1,klon
         if ( ktype(jl) == 3 ) ldcum(jl) = .false.
       end do
-!$acc end parallel
 !------------------------------------------------
 !     3.0      initialize values at cloud base level
 !------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb)
       do jl=1,klon
         kctop(jl)=kcbot(jl)
         if(ldcum(jl)) then
@@ -2199,7 +1952,6 @@
           pmful(jl,ikb) = pmfub(jl)*plu(jl,ikb)
         end if
       end do
-!$acc end parallel
 !
 !-----------------------------------------------------------------
 !     4.       do ascent: subcloud layer (klab=1) ,clouds (klab=2)
@@ -2222,8 +1974,6 @@
      &     pmfuq,    pmful,    pdmfup)
       is = 0
       jlm = 0
-!$acc parallel num_gangs(1) vector_length(1) copy(is,jlm) private(zfac,zmfmax)
-!$acc loop seq
       do jl = 1,klon
         loflag(jl) = .false.
         zprecip(jl) = 0.
@@ -2249,7 +1999,6 @@
           pmfub(jl)=min(pmfub(jl),zmfmax)
         end if
       end do
-!$acc end parallel
 
       if(is.gt.0) llo3 = .true.
 !
@@ -2263,14 +2012,9 @@
       if(llo3) then
 ! -------------------------------------------------------
 !
-!$acc parallel vector_length(32)
-!$acc loop gang vector
         do jl = 1,klon
           zqold(jl) = 0.
         end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(jl,zchange,zmfmax,zmftest,zmfulk,zmfuqk,zmfusk,zqeen,zqude,zscde,zseen,zxe,zxs)
         do jll = 1 , jlm
           jl = jlx(jll)
           zdmfde(jl) = min(zdmfde(jl),0.75*pmfu(jl,jk+1))
@@ -2319,10 +2063,7 @@
                           (1./max(cmfcmin,pmfu(jl,jk)))
           zluold(jl) = plu(jl,jk)
         end do
-!$acc end parallel
 ! reset to environmental values if below departure level
-!$acc parallel vector_length(32)
-!$acc loop gang vector
         do jl = 1,klon
           if ( jk > kdpl(jl) ) then
             ptu(jl,jk) = ptenh(jl,jk)
@@ -2331,7 +2072,6 @@
             zluold(jl) = plu(jl,jk)
           end if
         end do
-!$acc end parallel
 !*             do corrections for moist ascent
 !*             by adjusting t,q and l in *cuadjtq*
 !------------------------------------------------
@@ -2342,8 +2082,6 @@
         call cuadjtqn(klon,klev,ik,zph,ptu,pqu,loflag,icall)
       end if
 ! compute the upfraft speed in cloud layer
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(jl)
         do jll = 1 , jlm
           jl = jlx(jll)
           if ( pqu(jl,jk) /= zqold(jl) ) then
@@ -2353,9 +2091,6 @@
             ptu(jl,jk) = ptu(jl,jk) + ralfdcp*plglac(jl,jk)
           end if
         end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,jl,zbc,zbe,zbuoc,zdkbuo,zdken,zkedke,zmfun)
         do jll = 1 , jlm
           jl = jlx(jll)
           if ( pqu(jl,jk) /= zqold(jl) ) then
@@ -2442,10 +2177,7 @@
             pmfude_rate(jl,jk) = zdmfde(jl)
           end if
         end do
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,zarg,zc,zcbf,zd,zdfi,zdshrd,zdt,zint,zlcrit,zlnew,zprcon,zwu,zzco)
         do jl = 1,klon
           if ( llo1(jl) ) then
 ! conversions only proceeds if plu is greater than a threshold liquid water
@@ -2484,9 +2216,6 @@
             end if
           end if
         end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zalfaw,zc,zd,zint,zrnew,zrold,zvi,zvv,zvw,zwu)
         do jl = 1, klon
           if ( llo1(jl) ) then
             if ( zlrain(jl,jk) > 0. ) then
@@ -2505,23 +2234,17 @@
             end if
           end if
         end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(jl)
         do jll = 1 , jlm
           jl = jlx(jll)
           pmful(jl,jk) = plu(jl,jk)*pmfu(jl,jk)
           pmfus(jl,jk) = (cpd*ptu(jl,jk)+pgeoh(jl,jk))*pmfu(jl,jk)
           pmfuq(jl,jk) = pqu(jl,jk)*pmfu(jl,jk)
         end do
-!$acc end parallel
       end if
     end do
 !----------------------------------------------------------------------
 ! 5.       final calculations
 ! ------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl = 1,klon
        if ( kctop(jl) == -1 ) ldcum(jl) = .false.
         kcbot(jl) = max(kcbot(jl),kctop(jl))
@@ -2530,7 +2253,6 @@
           wup(jl) = sqrt(2.*wup(jl))
         end if
       end do
-!$acc end parallel
 
       return
       end subroutine cuascn
@@ -2670,15 +2392,12 @@
 
 !     1.           set default values for downdrafts
 !                  ---------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         lddraf(jl)=.false.
         kdtop(jl)=klev+1
         ikhsmin(jl)=klev+1
         zhsmin(jl)=1.e8
       enddo
-!$acc end parallel
 !----------------------------------------------------------------------
 
 !     2.           determine level of free sinking:
@@ -2700,10 +2419,7 @@
 !                  temperature (i.e. which became saturated due to
 !                  evaporation of rain and cloud water)
 !                  ----------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=3,klev-2
-!$acc loop gang vector private(zhsk)
          do jl=1,klon
            zhsk=cpd*pten(jl,jk)+pgeo(jl,jk) +  &
      &         foelhm(pten(jl,jk))*pqsen(jl,jk)
@@ -2713,7 +2429,6 @@
            end if
          end do
       end do
-!$acc end parallel
 
 
       ike=klev-3
@@ -2723,8 +2438,6 @@
 !                  for environmental air in *cuadjtq*
 !                  -------------------------------------------
         is=0
-!$acc parallel vector_length(32)
-!$acc loop gang vector reduction(+:is)
         do jl=1,klon
           ztenwb(jl,jk)=ptenh(jl,jk)
           zqenwb(jl,jk)=pqenh(jl,jk)
@@ -2735,7 +2448,6 @@
             is=is+1
           endif
         enddo
-!$acc end parallel
         if(is.eq.0) cycle
 
         ik=jk
@@ -2747,8 +2459,6 @@
 !                  and check for negative buoyancy.
 !                  then set values for downdraft at lfs.
 !                  ----------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zbuo,zmftop,zqtest,zttest)
         do jl=1,klon
           if(llo2(jl)) then
             zttest=0.5*(ptu(jl,jk)+ztenwb(jl,jk))
@@ -2770,7 +2480,6 @@
             endif
           endif
         enddo
-!$acc end parallel
 
       enddo
 
@@ -2897,31 +2606,22 @@
 !                     (c) checking for negative buoyancy and
 !                         specifying final t,q,u,v and downward fluxes
 !                    -------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         zoentr(jl)=0.
         zbuoy(jl)=0.
         zdmfen(jl)=0.
         zdmfde(jl)=0.
       enddo
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=klev,1,-1
-!$acc loop gang vector
        do jl=1,klon
          pmfdde_rate(jl,jk) = 0.
          if((paph(jl,klev+1)-paph(jl,jk)).lt. 60.e2) itopde(jl) = jk
        end do
       end do
-!$acc end parallel
 
       do jk=3,klev
         is=0
-!$acc parallel vector_length(32)
-!$acc loop gang vector reduction(+:is)
         do jl=1,klon
           zph(jl)=paph(jl,jk)
           llo2(jl)=lddraf(jl).and.pmfd(jl,jk-1).lt.0.
@@ -2929,11 +2629,8 @@
             is=is+1
           endif
         enddo
-!$acc end parallel
         if(is.eq.0) cycle
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zentr)
         do jl=1,klon
           if(llo2(jl)) then
             zentr = entrdd*pmfd(jl,jk-1)*(pgeoh(jl,jk-1)-pgeoh(jl,jk))*zrg
@@ -2941,10 +2638,7 @@
             zdmfde(jl)=zentr
           endif
         enddo
-!$acc end parallel
  
-!$acc parallel vector_length(32)
-!$acc loop gang vector
         do jl=1,klon
           if(llo2(jl)) then
           if(jk.gt.itopde(jl)) then
@@ -2955,10 +2649,7 @@
           endif
           endif
         enddo
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zdz,zzentr)
         do jl=1,klon
           if(llo2(jl)) then
           if(jk.le.itopde(jl)) then
@@ -2972,10 +2663,7 @@
           endif
           endif
         enddo
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zmfdqk,zmfdsk,zqdde,zqeen,zsdde,zseen)
         do jl=1,klon
           if(llo2(jl)) then
             pmfd(jl,jk)=pmfd(jl,jk-1)+zdmfen(jl)-zdmfde(jl)
@@ -2993,14 +2681,11 @@
             zcond(jl)=pqd(jl,jk)
           endif
         enddo
-!$acc end parallel
 
         ik=jk
         icall=2
         call cuadjtqn(klon, klev, ik, zph, ptd, pqd, llo2, icall )
                                                                           
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zbuo,zbuoyz,zdmfdp,zdz,zrain)
         do jl=1,klon
           if(llo2(jl)) then
             zcond(jl)=zcond(jl)-pqd(jl,jk)
@@ -3029,7 +2714,6 @@
             pmfdde_rate(jl,jk) = -zdmfde(jl)
           endif
         enddo
-!$acc end parallel
 
       enddo
 
@@ -3178,8 +2862,6 @@
 
 !*    1.0          determine final convective fluxes                           
 !                  ---------------------------------                           
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         prain(jl)=0.
         if(.not.ldcum(jl).or.kdtop(jl).lt.kctop(jl)) lddraf(jl)=.false.
@@ -3191,14 +2873,10 @@
           rhevap(jl) = 0.9
         end if
       enddo
-!$acc end parallel
 
       ktopm2= 2
-!$acc parallel vector_length(32) private(ikb)
-!$acc loop seq
       do jk=ktopm2,klev
         ikb = min(jk+1,klev)
-!$acc loop gang vector private(llddraf)
         do jl=1,klon
           pmflxr(jl,jk) = 0.
           pmflxs(jl,jk) = 0.
@@ -3238,17 +2916,11 @@
           endif
         enddo
       enddo
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl=1,klon
         pmflxr(jl,klev+1) = 0.
         pmflxs(jl,klev+1) = 0.
       end do
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(ik,ikb,zzp)
       do jl=1,klon
         if(ldcum(jl)) then
           ikb=kcbot(jl)
@@ -3265,12 +2937,8 @@
           pmful(jl,ik)=0.
         endif
       enddo
-!$acc end parallel
 
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=ktopm2,klev
-!$acc loop gang vector private(ik,ikb,llddraf,zzp)
         do jl=1,klon
           if(ldcum(jl).and.jk.gt.kcbot(jl)+1) then
             ikb=kcbot(jl)+1
@@ -3298,16 +2966,12 @@
            end if
         enddo
       enddo
-!$acc end parallel
 !*    2.            calculate rain/snow fall rates                             
 !*                  calculate melting of snow                                  
 !*                  calculate evaporation of precip                            
 !                   -------------------------------                            
 
-!$acc parallel vector_length(32)
-!$acc loop seq
         do jk=ktopm2,klev
-!$acc loop gang vector private(zalfaw,zcons1,zfac,zsnmlt)
         do jl=1,klon
           if(ldcum(jl) .and. jk >=kctop(jl)-1 ) then
             prain(jl)=prain(jl)+pdmfup(jl,jk)
@@ -3345,11 +3009,7 @@
           endif
         enddo
       enddo
-!$acc end parallel
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk=ktopm2,klev
-!$acc loop gang vector private(zalfaw,zdenom,zdrfl,zdrfl1,zpdr,zpds,zrfl,zrfln,zrmin,zrnew)
         do jl=1,klon
           if(ldcum(jl).and.jk.ge.kcbot(jl)) then
             zrfl=pmflxr(jl,jk)+pmflxs(jl,jk)
@@ -3395,7 +3055,6 @@
           endif
         enddo
       enddo
-!$acc end parallel
                                       
       return
       end subroutine cuflxn 
@@ -3435,25 +3094,18 @@
 
     !*    1.0          SETUP AND INITIALIZATIONS
     ! -------------------------
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = 1 , klev
-!$acc loop gang vector
       do jl = 1, klon
         if ( ldcum(jl) ) then
           zdp(jl,jk) = g/(paph(jl,jk+1)-paph(jl,jk))
         end if
       end do
     end do
-!$acc end parallel
     !-----------------------------------------------------------------------
     !*    2.0          COMPUTE TENDENCIES
     ! ------------------
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = ktopm2 , klev
       if ( jk < klev ) then
-!$acc loop gang vector private(zalv)
         do jl = 1,klon
           if ( ldcum(jl) ) then
             zalv = foelhm(pten(jl,jk))
@@ -3467,7 +3119,6 @@
           end if
         end do
       else
-!$acc loop gang vector private(zalv)
         do jl = 1,klon
           if ( ldcum(jl) ) then
             zalv = foelhm(pten(jl,jk))
@@ -3480,14 +3131,10 @@
         end do
       end if
     end do
-!$acc end parallel
   !---------------------------------------------------------------
   !*  3.0          UPDATE TENDENCIES
   !   -----------------
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = ktopm2 , klev
-!$acc loop gang vector
      do jl = 1, klon
        if ( ldcum(jl) ) then
          ptent(jl,jk) = ptent(jl,jk) + zdtdt(jl,jk)
@@ -3496,7 +3143,6 @@
        end if
      end do
     end do
-!$acc end parallel
 
     return
   end subroutine cudtdqn
@@ -3530,10 +3176,7 @@
     real(kind=kind_phys),dimension(klon,klev):: zuen,zven,zmfuu,zmfdu,zmfuv,zmfdv
 
 !
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = 1 , klev
-!$acc loop gang vector
       do jl = 1, klon
         if ( ldcum(jl) ) then
           zuen(jl,jk) = puen(jl,jk)
@@ -3542,15 +3185,11 @@
         end if
       end do
     end do
-!$acc end parallel
 !----------------------------------------------------------------------
 !*    1.0          CALCULATE FLUXES AND UPDATE U AND V TENDENCIES
 ! ----------------------------------------------
-!$acc parallel vector_length(32) private(ik)
-!$acc loop seq
     do jk = ktopm2 , klev
       ik = jk - 1
-!$acc loop gang vector
       do jl = 1,klon
         if ( ldcum(jl) ) then
           zmfuu(jl,jk) = pmfu(jl,jk)*(puu(jl,jk)-zuen(jl,ik))
@@ -3560,12 +3199,8 @@
         end if
       end do
     end do
-!$acc end parallel
     ! linear fluxes below cloud
-!$acc parallel vector_length(32)
-!$acc loop seq
       do jk = ktopm2 , klev
-!$acc loop gang vector private(ikb,zzp)
         do jl = 1, klon
           if ( ldcum(jl) .and. jk > kcbot(jl) ) then
             ikb = kcbot(jl)
@@ -3578,16 +3213,12 @@
           end if
         end do
       end do
-!$acc end parallel
 !----------------------------------------------------------------------
 !*    2.0          COMPUTE TENDENCIES
 ! ------------------
-!$acc parallel vector_length(32) private(ik)
-!$acc loop seq
     do jk = ktopm2 , klev
       if ( jk < klev ) then
         ik = jk + 1
-!$acc loop gang vector
         do jl = 1,klon
           if ( ldcum(jl) ) then
             zdudt(jl,jk) = zdp(jl,jk) * &
@@ -3597,7 +3228,6 @@
           end if
         end do
       else
-!$acc loop gang vector
         do jl = 1,klon
           if ( ldcum(jl) ) then
             zdudt(jl,jk) = -zdp(jl,jk)*(zmfuu(jl,jk)+zmfdu(jl,jk))
@@ -3606,14 +3236,10 @@
         end do
       end if
     end do
-!$acc end parallel
 !---------------------------------------------------------------------
 !*  3.0        UPDATE TENDENCIES
 !   -----------------
-!$acc parallel vector_length(32)
-!$acc loop seq
     do jk = ktopm2 , klev
-!$acc loop gang vector
       do jl = 1, klon
         if ( ldcum(jl) ) then
           ptenu(jl,jk) = ptenu(jl,jk) + zdudt(jl,jk)
@@ -3621,7 +3247,6 @@
         end if
       end do
     end do
-!$acc end parallel
 !----------------------------------------------------------------------
     return
     end subroutine cududvn
@@ -3698,8 +3323,6 @@
 !                  -----------------------------------------------------
 
       if ( kcall == 1 ) then
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zcond,zcond1,zcor,zf,zi,zl,zqp,zqsat)
       do jl = 1,klon
         if ( ldflag(jl) ) then
           zqp = 1./psp(jl)
@@ -3733,10 +3356,7 @@
           end if
         end if
       end do
-!$acc end parallel
       elseif ( kcall == 2 ) then
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zcond,zcond1,zcor,zqp,zqsat)
       do jl = 1,klon
         if ( ldflag(jl) ) then
           zqp = 1./psp(jl)
@@ -3758,10 +3378,7 @@
           pq(jl,kk) = pq(jl,kk) - zcond1
         end if
       end do
-!$acc end parallel
       else if ( kcall == 0 ) then
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zcond1,zcor,zqp,zqsat)
       do jl = 1,klon
         zqp = 1./psp(jl)
         zqsat = foeewm(pt(jl,kk))*zqp
@@ -3779,7 +3396,6 @@
         pt(jl,kk) = pt(jl,kk) + foeldcpm(pt(jl,kk))*zcond1
         pq(jl,kk) = pq(jl,kk) - zcond1
       end do
-!$acc end parallel
       end if
 
       return
@@ -3841,8 +3457,6 @@
 !--------------------------------------------------------
 !*    1.      calculate entrainment and detrainment rates
 ! -------------------------------------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zzzmb)
          do jl=1,klon
           if(.not.ldcum(jl) .and. klab(jl,kk+1).eq.0) then
             if(lmfmid .and. pqen(jl,kk) .gt. 0.80*pqsen(jl,kk).and. &
@@ -3867,7 +3481,6 @@
           end if
          end if
         end do
-!$acc end parallel
       return
       end subroutine cubasmcn
 !---------------------------------------------------------
@@ -3902,19 +3515,14 @@
     !* 1. CALCULATE ENTRAINMENT AND DETRAINMENT RATES
     ! -------------------------------------------
     if ( ldwork ) then
-!$acc parallel vector_length(32)
-!$acc loop gang vector
       do jl = 1,klon
         pdmfen(jl) = 0.
         pdmfde(jl) = 0.
         zentr(jl) = 0.
       end do
-!$acc end parallel
       !
       !*  1.1 SPECIFY ENTRAINMENT RATES
       !   -------------------------
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(llo1,zdz,zmf)
       do jl = 1, klon
         if ( ldcum(jl) ) then
           zdz = (pgeoh(jl,kk)-pgeoh(jl,kk+1))*zrg
@@ -3926,14 +3534,12 @@
           end if
         end if
       end do
-!$acc end parallel
     end if
     end subroutine cuentrn
 !--------------------------------------------------------
 ! external functions
 !------------------------------------------------------
       real(kind=kind_phys) function foealfa(tt)
-!$acc routine seq
 !     foealfa is calculated to distinguish the three cases:
 !
 !                       foealfa=1            water phase
@@ -3951,7 +3557,6 @@
       end function foealfa
 
       real(kind=kind_phys) function foelhm(tt)
-!$acc routine seq
         implicit none
         real(kind=kind_phys),intent(in):: tt
         foelhm = foealfa(tt)*alv + (1.-foealfa(tt))*als
@@ -3959,7 +3564,6 @@
       end function foelhm
 
       real(kind=kind_phys) function foeewm(tt)
-!$acc routine seq
         implicit none
         real(kind=kind_phys),intent(in):: tt
         foeewm  = c2es * &
@@ -3969,7 +3573,6 @@
       end function foeewm
 
       real(kind=kind_phys) function foedem(tt)
-!$acc routine seq
         implicit none
         real(kind=kind_phys),intent(in):: tt
         foedem  = foealfa(tt)*r5alvcp*(1./(tt-c4les)**2)+ &
@@ -3978,7 +3581,6 @@
       end function foedem
 
       real(kind=kind_phys) function foeldcpm(tt)
-!$acc routine seq
         implicit none
         real(kind=kind_phys),intent(in):: tt
         foeldcpm = foealfa(tt)*ralvdcp+ &

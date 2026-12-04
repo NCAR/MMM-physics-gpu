@@ -14,7 +14,6 @@
  real(kind=kind_phys),parameter:: ozo   = 1.59e-5
 
  real(kind=kind_phys),dimension(0:1000 ),save:: psim_stab,psim_unstab,psih_stab,psih_unstab
-!$acc declare create(psim_stab,psim_unstab,psih_stab,psih_unstab)
 
 
  contains
@@ -49,7 +48,6 @@
     psih_unstab(n)=psih_unstable_full(zolf)
  enddo
 
-!$acc update device(psim_stab,psim_unstab,psih_stab,psih_unstab)
  errmsg = 'sf_sfclayrev_init OK'
  errflg = 0
 
@@ -218,25 +216,19 @@
 
 !-----------------------------------------------------------------------------------------------------------------
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
  do i = its,ite
 !PSFC cb
     psfc(i)=psfcpa(i)/1000.
  enddo
-!$acc end parallel
 !                                                      
 !----CONVERT GROUND TEMPERATURE TO POTENTIAL TEMPERATURE:  
 !                                                            
-!$acc parallel vector_length(32)
-!$acc loop gang vector
  do 5 i = its,ite                                   
     tgdsa(i)=tsk(i)                                    
 !PSFC cb
 !   thgb(i)=tsk(i)*(100./psfc(i))**rovcp                
     thgb(i)=tsk(i)*(p1000mb/psfcpa(i))**rovcp   
  5 continue                                               
-!$acc end parallel
 !                                                            
 !-----DECOUPLE FLUX-FORM VARIABLES TO GIVE U,V,T,THETA,THETA-VIR.,
 !     T-VIR., QV, AND QC AT CROSS POINTS AND AT KTAU-1.  
@@ -258,8 +250,6 @@
 !.....SCR3(I,K) STORE TEMPERATURE,                           
 !     SCR4(I,K) STORE VIRTUAL TEMPERATURE.                                       
                                                                                  
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(pl,thcon)
  do 30 i = its,ite
 !PL cb
     pl=p1d(i)/1000.
@@ -271,31 +261,22 @@
     thvx(i)=thx(i)                                                     
     qx(i)=0.                                                             
  30 continue                                                                 
-!$acc end parallel
 !                                                                                
-!$acc parallel vector_length(32)
-!$acc loop gang vector
  do i = its,ite
     qgh(i)=0.                                                                
     flhc(i)=0.                                                               
     flqc(i)=0.                                                               
     cpm(i)=cp                                                                
  enddo
-!$acc end parallel
 !                                                                                
 !if(idry.eq.1)goto 80                                                   
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(tvcon)
  do 50 i = its,ite
     qx(i)=qv1d(i)                                                    
     tvcon=(1.+ep1*qx(i))                                      
     thvx(i)=thx(i)*tvcon                                               
     scr4(i)=scr3(i)*tvcon                                              
  50 continue                                                                 
-!$acc end parallel
 !
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(e1,pl)
  do 60 i=its,ite
     e1=svp1*exp(svp2*(tgdsa(i)-svpt0)/(tgdsa(i)-svp3))                       
     !the saturation vapor pressure for salty water is on average 2% lower
@@ -309,45 +290,30 @@
     qgh(i)=ep2*e1/(pl-e1)                                                 
     cpm(i)=cp*(1.+0.8*qx(i))                                   
  60 continue                                                                   
-!$acc end parallel
  80 continue
 
 !-----COMPUTE THE HEIGHT OF FULL- AND HALF-SIGMA LEVELS ABOVE GROUND             
 !     LEVEL, AND THE LAYER THICKNESSES.                                          
                                                                                  
-!$acc parallel vector_length(32)
-!$acc loop gang vector
  do 90 i = its,ite
     zqklp1(i)=0.
     rhox(i)=psfc(i)*1000./(r*scr4(i))                                       
  90 continue                                                                   
-!$acc end parallel
 !                                                                                
-!$acc parallel vector_length(32)
-!$acc loop gang vector
  do 110 i = its,ite                                                   
     zqkl(i)=dz8w1d(i)+zqklp1(i)
  110 continue                                                                 
-!$acc end parallel
 !                                                                                
-!$acc parallel vector_length(32)
-!$acc loop gang vector
  do 120 i = its,ite
     za(i)=0.5*(zqkl(i)+zqklp1(i))                                        
  120 continue                                                                 
-!$acc end parallel
 !                                                                                
-!$acc parallel vector_length(32)
-!$acc loop gang vector
  do 160 i=its,ite
     govrth(i)=g/thx(i)                                                    
  160 continue                                                                   
-!$acc end parallel
                                                                                  
 !-----CALCULATE BULK RICHARDSON NO. OF SURFACE LAYER, ACCORDING TO               
 !     AKB(1976), EQ(12).                                                                            
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(dthvdz,dthvm,fluxc,tskv,vconv,vsgd,zl)
  do 260 i = its,ite
     gz1oz0(i)=alog((za(i)+znt(i))/znt(i))   ! log((z+z0)/z0)                                     
     gz2oz0(i)=alog((2.+znt(i))/znt(i))      ! log((2+z0)/z0)                           
@@ -390,7 +356,6 @@
     if(mol(i).lt.0.)br(i)=amin1(br(i),0.0)
     rmol(i)=-govrth(i)*dthvdz*za(i)*karman
  260 continue
-!$acc end parallel
 
 !                                                                                
 !-----DIAGNOSE BASIC PARAMETERS FOR THE APPROPRIATED STABILITY CLASS:            
@@ -411,8 +376,6 @@
 !               REPRESENTS FREE CONVECTION CONDITIONS (REGIME=4).                
 !                                                                                
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zl,zl10,zl2,zol0,zol10,zol2,zolzz)
  do 320 i = its,ite
 !                                                                           
     if(br(i).gt.0) then
@@ -534,13 +497,10 @@
      rmol(i) = zol(i)/za(i)  
 
  320 continue                                                                   
-!$acc end parallel
 !                                                                                
 !-----COMPUTE THE FRICTIONAL VELOCITY:                                           
 !     ZA(1982) EQS(2.60),(2.61).                                                 
 !                                                                                
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(czil,dtg,gz0ozq,gz0ozt,psiq,psiq10,psiq2,psit,psit2,psix,psix10,restar,visc,z0q,z0t,zl,zol0,zol10,zol2,zolzz)
  do 330 i = its,ite
     dtg=thx(i)-thgb(i)                                                   
     psix=gz1oz0(i)-psim(i)                                                   
@@ -816,7 +776,6 @@
     fm(i)=psix
     fh(i)=psit
  330 continue                                                                   
-!$acc end parallel
 !                                                                                
  335 continue                                                                   
                                                                                   
@@ -824,20 +783,15 @@
  if(present(scm_force_flux) ) then
     if(scm_force_flux) goto 350
     endif
-!$acc parallel vector_length(32)
-!$acc loop gang vector
     do i = its,ite
        qfx(i)=0.                                                              
        hfx(i)=0.                                                              
     enddo
-!$acc end parallel
  350 continue                                                                   
 
  if(.not. isfflx) goto 410
 
 !-----OVER WATER, ALTER ROUGHNESS LENGTH (ZNT) ACCORDING TO WIND (UST).          
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(dtthx,zl,zn1,zn2,zw)
  do 360 i = its,ite
     if((xland(i)-1.5).ge.0)then                                            
 !      znt(i)=czo*ust(i)*ust(i)/g+ozo                                   
@@ -889,7 +843,6 @@
        flhc(i)=0.                                                             
     endif                                                                    
  360 continue                                                                   
-!$acc end parallel
 
 !                                                                                
 !-----COMPUTE SURFACE MOIST FLUX:                                                
@@ -900,20 +853,15 @@
     if(scm_force_flux) goto 405
     endif
 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
     do 370 i = its,ite
        qfx(i)=flqc(i)*(qsfc(i)-qx(i))                                     
 !      qfx(i)=amax1(qfx(i),0.)                                            
        lh(i)=xlv*qfx(i)
     370 continue                                                                 
-!$acc end parallel
 
 !-----COMPUTE SURFACE HEAT FLUX:                                                 
 !                                                                                
     390 continue                                                                 
-!$acc parallel vector_length(32)
-!$acc loop gang vector
     do 400 i = its,ite
        if(xland(i)-1.5.gt.0.)then                                           
           hfx(i)=flhc(i)*(thgb(i)-thx(i)) 
@@ -928,12 +876,9 @@
 !         hfx(i)=amax1(hfx(i),-250.)                                       
        endif                                                                  
    400 continue                                                                 
-!$acc end parallel
 
    405 continue                                                                 
          
-!$acc parallel vector_length(32)
-!$acc loop gang vector private(zl)
    do i = its,ite
       if((xland(i)-1.5).ge.0)then
          zl=znt(i)
@@ -955,7 +900,6 @@
       cqs2(i)=ust(i)*karman/denomq2(i)
          chs2(i)=ust(i)*karman/denomt2(i)
    enddo
-!$acc end parallel
 
    410 continue                                                                   
 
@@ -976,7 +920,6 @@
 
 !=================================================================================================================
  real(kind=kind_phys) function zolri(ri,z,z0)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: ri,z,z0
 
  integer:: iter
@@ -1015,7 +958,6 @@
 
 !=================================================================================================================
  real(kind=kind_phys) function zolri2(zol2,ri2,z,z0)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: ri2,z,z0
  real(kind=kind_phys),intent(inout):: zol2
  real(kind=kind_phys):: psih2,psix2,zol20,zol3
@@ -1043,7 +985,6 @@
 ! ... integrated similarity functions ...
 !
  real(kind=kind_phys) function psim_stable_full(zolf)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: zolf
  psim_stable_full=-6.1*log(zolf+(1+zolf**2.5)**(1./2.5))
 
@@ -1052,7 +993,6 @@
 
 !=================================================================================================================
  real(kind=kind_phys) function psih_stable_full(zolf)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: zolf
  psih_stable_full=-5.3*log(zolf+(1+zolf**1.1)**(1./1.1))
 
@@ -1061,7 +1001,6 @@
 
 !=================================================================================================================
  real(kind=kind_phys) function psim_unstable_full(zolf)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: zolf
  real(kind=kind_phys):: psimc,psimk,x,y,ym
  x=(1.-16.*zolf)**.25
@@ -1077,7 +1016,6 @@
 
 !=================================================================================================================
  real(kind=kind_phys) function psih_unstable_full(zolf)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: zolf
  real(kind=kind_phys):: psihc,psihk,y,yh
  y=(1.-16.*zolf)**.5
@@ -1094,7 +1032,6 @@
 !=================================================================================================================
 ! ... look-up table functions ...
  real(kind=kind_phys) function psim_stable(zolf)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: zolf
  integer:: nzol
  real(kind=kind_phys):: rzol
@@ -1111,7 +1048,6 @@
 
 !=================================================================================================================
  real(kind=kind_phys) function psih_stable(zolf)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: zolf
  integer:: nzol
  real(kind=kind_phys):: rzol
@@ -1128,7 +1064,6 @@
 
 !=================================================================================================================
  real(kind=kind_phys) function psim_unstable(zolf)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: zolf
  integer:: nzol
  real(kind=kind_phys):: rzol
@@ -1145,7 +1080,6 @@
 
 !=================================================================================================================
  real(kind=kind_phys) function psih_unstable(zolf)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: zolf
  integer:: nzol
  real(kind=kind_phys):: rzol
@@ -1162,7 +1096,6 @@
 
 !=================================================================================================================
  real(kind=kind_phys) function depth_dependent_z0(water_depth,z0,ust)
-!$acc routine seq
  real(kind=kind_phys),intent(in):: water_depth,z0,ust
  real(kind=kind_phys):: depth_b
  real(kind=kind_phys):: effective_depth
