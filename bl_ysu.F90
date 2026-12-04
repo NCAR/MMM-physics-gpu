@@ -388,64 +388,91 @@
 !  k-start index for tracer diffusion
 !
    if(f_qc) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
       do k = kts,kte
         do i = its,ite
            qcxl(i,k)  = qcx(i,k)
         enddo
       enddo
+!$acc end parallel
    else
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
       do k = kts,kte
         do i = its,ite
            qcxl(i,k) = 0.
         enddo
       enddo
+!$acc end parallel
    endif
 !
    if(f_qi) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
       do k = kts,kte
         do i = its,ite
            qixl(i,k)  = qix(i,k)
         enddo
       enddo
+!$acc end parallel
    else
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
       do k = kts,kte
         do i = its,ite
            qixl(i,k) = 0.
         enddo
       enddo
+!$acc end parallel
    endif
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
        thx(i,k) = tx(i,k)/pi2d(i,k)
        thlix(i,k) = (tx(i,k)-xlv*qcxl(i,k)/cp-2.834E6*qixl(i,k)/cp)/pi2d(i,k)
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(tvcon)
    do k = kts,kte
      do i = its,ite
        tvcon = (1.+ep1*qvx(i,k))
        thvx(i,k) = thx(i,k)*tvcon
      enddo
    enddo
+!$acc end parallel
 !
    if ( present(uox) .and. present(vox) ) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector
       do i =its,ite
          uoxl(i) = uox(i)
          voxl(i) = vox(i)
       enddo
+!$acc end parallel
    else
+!$acc parallel vector_length(32)
+!$acc loop gang vector
       do i =its,ite
          uoxl(i) = 0
          voxl(i) = 0
       enddo
+!$acc end parallel
    endif
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(tvcon)
    do i = its,ite
      tvcon = (1.+ep1*qvx(i,1))
      rhox(i) = psfcpa(i)/(rd*tx(i,1)*tvcon)
      govrth(i) = g/thx(i,1)
    enddo
+!$acc end parallel
 !
    if(present(a_u) .and. present(a_v) .and. present(a_t) .and. &
       present(a_q) .and. present(a_t) .and. present(a_e) .and. &
@@ -455,6 +482,8 @@
       present(frcurb) .and. flag_bep) then
 
       bepswitch=1.0
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
       do k = kts, kte
          do i = its,ite
             a_u2d(i,k) = a_u(i,k)
@@ -473,11 +502,17 @@
             sfk2d(i,k) = sfk(i,k)
          enddo
       enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector
       do i = its, ite
          frc_urb1d(i) = frcurb(i)
       enddo
+!$acc end parallel
    else
       bepswitch=0.0
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
       do k = kts, kte
          do i = its,ite
             a_u2d(i,k) = 0.0
@@ -496,26 +531,39 @@
             sfk2d(i,k) = 1.0
          enddo
       enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector
       do i = its, ite
          frc_urb1d(i) = 0.0
       enddo
+!$acc end parallel
    endif
 !
 !-----compute the height of full- and half-sigma levels above ground
 !     level, and the layer thicknesses.
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      zq(i,1) = 0.
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kts,kte
+!$acc loop gang vector private(tvcon)
      do i = its,ite
        zq(i,k+1) = dz8w2d(i,k)+zq(i,k)
        tvcon = (1.+ep1*qvx(i,k))
        rhox2(i,k) = p2d(i,k)/(rd*tx(i,k)*tvcon)
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
        za(i,k) = 0.5*(zq(i,k)+zq(i,k+1))
@@ -523,18 +571,27 @@
        del(i,k) = p2di(i,k)-p2di(i,k+1)
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      dza(i,1) = za(i,1)
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts+1,kte
      do i = its,ite
        dza(i,k) = za(i,k)-za(i,k-1)
      enddo
    enddo
+!$acc end parallel
 !
 !-----initialize output and local exchange coefficents:
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
        exch_hx(i,k) = 0.
@@ -546,10 +603,14 @@
        xkzq(i,k)    = 0.
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      wspd1(i) = sqrt( (ux(i,1)-uoxl(i))*(ux(i,1)-uoxl(i)) + (vx(i,1)-voxl(i))*(vx(i,1)-voxl(i)) )+1.e-9
    enddo
+!$acc end parallel
 !
 !---- compute vertical diffusion
 !
@@ -560,6 +621,8 @@
    dt2 = 2.*dtstep
    rdt = 1./dt2
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      bfxpbl(i) = 0.0
      hfxpbl(i) = 0.0
@@ -571,33 +634,48 @@
      delta(i)  = 0.0
      wstar3_2(i) =  0.0
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,klpbl
      do i = its,ite
        wscalek(i,k) = 0.0
        wscalek2(i,k) = 0.0
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,klpbl
      do i = its,ite
        zfac(i,k) = 0.0
      enddo
    enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,klpbl-1
      do i = its,ite
        xkzom(i,k) = xkzminm
        xkzoh(i,k) = xkzminh
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
       if(present(dusfc)) dusfc(i) = 0.
       if(present(dvsfc)) dvsfc(i) = 0.
       if(present(dtsfc)) dtsfc(i) = 0.
       if(present(dqsfc)) dqsfc(i) = 0.
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      hgamt(i)  = 0.
      hgamq(i)  = 0.
@@ -613,15 +691,21 @@
      sflux(i) = hfx(i)/rhox(i)/cp + qfx(i)/rhox(i)*ep1*thx(i,1)
      if(br(i).gt.0.0) sfcflg(i) = .false.
    enddo
+!$acc end parallel
 !
 !     compute the first guess of pbl height
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      stable(i) = .false.
      brup(i) = br(i)
      brcr(i) = brcr_ub
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(spdk2)
    do k = 2,klpbl
      do i = its,ite
        if(.not.stable(i))then
@@ -633,7 +717,10 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(brint,k)
    do i = its,ite
      k = kpbl(i)
      if(brdn(i).ge.brcr(i))then
@@ -647,7 +734,10 @@
      if(hpbl(i).lt.zq(i,2)) kpbl(i) = 1
      if(kpbl(i).le.1) pblflg(i) = .false.
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(bfx0,fh,fm,hfx0,hol1,qfx0)
    do i = its,ite
      fm = psim(i)
      fh = psih(i)
@@ -677,10 +767,13 @@
      wscale(i) = min(wscale(i),ust(i)*aphi16)
      wscale(i) = max(wscale(i),ust(i)/aphi5)
    enddo
+!$acc end parallel
 !
 !     compute the surface variables for pbl height estimation
 !     under unstable conditions
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(brint,gamfac,vpert)
    do i = its,ite
      if(sfcflg(i).and.sflux(i).gt.0.0)then
        gamfac   = bfac/rhox(i)/wscale(i)
@@ -698,16 +791,22 @@
        pblflg(i) = .false.
      endif
    enddo
+!$acc end parallel
 !
 !     enhance the pbl height by considering the thermal
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      if(pblflg(i))then
        kpbl(i) = 1
        hpbl(i) = zq(i,1)
      endif
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      if(pblflg(i))then
        stable(i) = .false.
@@ -715,7 +814,10 @@
        brcr(i) = brcr_ub
      endif
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(spdk2)
    do k = 2,klpbl
      do i = its,ite
        if(.not.stable(i).and.pblflg(i))then
@@ -727,10 +829,13 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 !     enhance pbl by theta-li
 !
    if (ysu_topdown_pblmix)then
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(bruptmp,definebrup,spdk2)
      do i = its,ite
         kpblold(i) = kpbl(i)
         definebrup=.false.
@@ -750,8 +855,11 @@
            endif
         enddo
      enddo
+!$acc end parallel
    endif
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(brint,k)
    do i = its,ite
      if(pblflg(i)) then
        k = kpbl(i)
@@ -767,9 +875,12 @@
        if(kpbl(i).le.1) pblflg(i) = .false.
      endif
    enddo
+!$acc end parallel
 !
 !     stable boundary layer
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      if((.not.sfcflg(i)).and.hpbl(i).lt.zq(i,2)) then
        brup(i) = br(i)
@@ -778,7 +889,10 @@
        stable(i) = .true.
      endif
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(ross,wspd10)
    do i = its,ite
      if((.not.stable(i)).and.((xland(i)-1.5).ge.0))then
        wspd10 = u10(i)*u10(i) + v10(i)*v10(i)
@@ -787,7 +901,10 @@
        brcr_sbro(i) = min(0.16*(1.e-7*ross)**(-0.18),.3)
      endif
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      if(.not.stable(i))then
        if((xland(i)-1.5).ge.0)then
@@ -797,7 +914,10 @@
        endif
      endif
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(spdk2)
    do k = 2,klpbl
      do i = its,ite
        if(.not.stable(i))then
@@ -809,7 +929,10 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(brint,k)
    do i = its,ite
      if((.not.sfcflg(i)).and.hpbl(i).lt.zq(i,2)) then
        k = kpbl(i)
@@ -825,9 +948,12 @@
        if(kpbl(i).le.1) pblflg(i) = .false.
      endif
    enddo
+!$acc end parallel
 !
 !     estimate the entrainment parameters
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(bfx0,brint,delb,dqx,dthx,dux,dvx,ent_eff,gamfac,k,radflux,radsum,rcldb,rvls,templ,temps,tmp1,wm3)
    do i = its,ite
      cloudflg(i)=.false. 
      if(pblflg(i)) then
@@ -924,7 +1050,10 @@
        delta(i) = min(d1*hpbl(i) + d2*wm2(i)/delb,100.)
      endif
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,klpbl
      do i = its,ite
        if(pblflg(i).and.k.ge.kpbl(i))then
@@ -934,9 +1063,12 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 !     compute diffusion coefficients below pbl
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(phim8z,prfac,prfac2,prnum,prnum0,prnumfac)
    do k = kts,klpbl
      do i = its,ite
        if(k.lt.kpbl(i)) then
@@ -978,9 +1110,12 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 !     compute diffusion coefficients over pbl (free atmosphere)
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(alph,chi,dk,govrthv,prnum,qmean,ri,rl2,rlamdz,sri,ss,tmean,zk)
    do k = kts,kte-1
      do i = its,ite
        if(k.ge.kpbl(i)) then
@@ -1028,9 +1163,12 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 !     compute tridiagonal matrix elements for heat
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
        au(i,k) = 0.
@@ -1039,13 +1177,20 @@
        f1(i,k) = 0.
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      ad(i,1) = 1.
      f1(i,1) = thx(i,1)-300.+(1.0-bepswitch)*hfx(i)/cont/del(i,1)*dt2
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kts,kte-1
+!$acc loop gang vector private(dsdz2,dsdzt,dsig,dtodsd,dtodsu,rdz,tem1)
      do i = its,ite
        dtodsd = sfk2d(i,k)*dt2/del(i,k)
        dtodsu = sfk2d(i,k)*dt2/del(i,k+1)
@@ -1074,29 +1219,38 @@
        exch_hx(i,k+1) = xkzh(i,k)
      enddo
    enddo
+!$acc end parallel
 !
 ! add bep/bep+bem forcing for heat if flag_bep=.true.
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
       ad(i,k) = ad(i,k) - a_t2d(i,k)*dt2
       f1(i,k) = f1(i,k) + b_t2d(i,k)*dt2
      enddo
    enddo
+!$acc end parallel
 !
 ! copies here to avoid duplicate input args for tridin
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
        cu(i,k) = au(i,k)
        r1(i,k) = f1(i,k)
      enddo
    enddo
+!$acc end parallel
 !
    call tridin_ysu(al,ad,cu,r1,au,f1,its,ite,kts,kte,1)
 !
 !     recover tendencies of heat
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(ttend)
    do k = kte,kts,-1
      do i = its,ite
 #if (NEED_B4B_DURING_CCPP_TESTING == 1)
@@ -1110,17 +1264,23 @@
 #endif
      enddo
    enddo
+!$acc end parallel
 !
 
 !--- compute tridiagonal matrix elements for water vapor, cloud water, and cloud ice:
    !--- initialization of k-coefficient above the PBL.
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
       do k = kts,kte-1
          if(k .ge. kpbl(i)) xkzq(i,k) = xkzh(i,k)
       enddo
    enddo
+!$acc end parallel
 
    !--- water vapor:
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(dsdz2,dsdzq,dsig,dtodsd,dtodsu,rdz,tem1)
    do i = its,ite
       do k = kts,kte
          au(i,k) = 0.
@@ -1173,8 +1333,11 @@
          r1(i,k) = f1(i,k)
       enddo
    enddo
+!$acc end parallel
    call tridin_ysu(al,adv,cu,r1,au,f1,its,ite,kts,kte,1)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(qtend)
    do i = its,ite
       do k = kte,kts,-1
          qtend = (f1(i,k)-qvx(i,k))*rdt
@@ -1182,65 +1345,86 @@
          if(present(dqsfc)) dqsfc(i)   = dqsfc(i)+qtend*conq*del(i,k)
       enddo
    enddo
+!$acc end parallel
 
    !--- cloud water:
    if(f_qc) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector
       do i = its,ite
          do k = kts,kte
             f1(i,k) = qcxl(i,k)
             r1(i,k) = f1(i,k)
          enddo
       enddo
+!$acc end parallel
       call tridin_ysu(al,ad,cu,r1,au,f1,its,ite,kts,kte,1)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(qtend)
       do i = its,ite
          do k = kte,kts,-1
             qtend = (f1(i,k)-qcxl(i,k))*rdt
             qctnp(i,k) = qtend
          enddo
       enddo
+!$acc end parallel
    endif
 
    !--- cloud ice:
    if(f_qi) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector
       do i = its,ite
          do k = kts,kte
             f1(i,k) = qixl(i,k)
             r1(i,k) = f1(i,k)
          enddo
       enddo
+!$acc end parallel
       call tridin_ysu(al,ad,cu,r1,au,f1,its,ite,kts,kte,1)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(qtend)
       do i = its,ite
          do k = kte,kts,-1
             qtend = (f1(i,k)-qixl(i,k))*rdt
             qitnp(i,k) = qtend
          enddo
       enddo
+!$acc end parallel
    endif
 
    !--- chemical species and/or passive tracers, meaning all variables that we want to
    !    be vertically-mixed, if nmix=0 (number of tracers) then the loop is skipped
    do n = 1, nmix
+!$acc parallel vector_length(32)
+!$acc loop gang vector
       do i = its,ite
          do k = kts,kte
             f1(i,k) = qmix(i,k,n)
             r1(i,k) = f1(i,k)
          enddo
       enddo
+!$acc end parallel
       call tridin_ysu(al,ad,cu,r1,au,f1,its,ite,kts,kte,1)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(qtend)
       do i = its,ite
          do k = kte,kts,-1
             qtend = (f1(i,k)-qmix(i,k,n))*rdt
             qmixtnp(i,k,n) = qtend
          enddo
       enddo
+!$acc end parallel
    enddo
 
 !
 !  compute tridiagonal matrix elements for momentum
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      do k = kts,kte
        au(i,k) = 0.
@@ -1250,9 +1434,12 @@
        f2(i,k) = 0.
      enddo
    enddo
+!$acc end parallel
 !
 ! paj: ctopo=1 if topo_wind=0 (default)
 !raquel---paj tke code (could be replaced with shin-hong tke in future
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(thvx_1d,tke_1d,zq_1d,dzq_1d,fluxc,rlamdz,vconv,vconvc,vconvlim,vconvnew,zk)
    do i = its,ite
       do k= kts, kte-1
         shear_ysu(i,k)=xkzm(i,k)*((-hgamu(i)/hpbl(i)+(ux(i,k+1)-ux(i,k))/dza(i,k+1))*(ux(i,k+1)-ux(i,k))/dza(i,k+1) &
@@ -1320,8 +1507,12 @@
      f1(i,1) = ux(i,1)+uoxl(i)*ust(i)**2*rhox(i)*g/del(i,1)*dt2/wspd1(i)*(wspd1(i)/wspd(i))**2
      f2(i,1) = vx(i,1)+voxl(i)*ust(i)**2*rhox(i)*g/del(i,1)*dt2/wspd1(i)*(wspd1(i)/wspd(i))**2
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kts,kte-1
+!$acc loop gang vector private(dsdz2,dsdzu,dsdzv,dsig,dtodsd,dtodsu,rdz,tem1)
      do i = its,ite
        dtodsd = sfk2d(i,k)*dt2/del(i,k)
        dtodsu = sfk2d(i,k)*dt2/del(i,k+1)
@@ -1355,14 +1546,20 @@
        exch_mx(i,k+1) = xkzm(i,k)
      enddo
    enddo
+!$acc end parallel
 !
 ! add bep/bep+bem forcing for momentum if flag_bep=.true.
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
        ad1(i,k) = ad(i,k)
      end do
    end do
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
        ad(i,k) = ad(i,k) - a_u2d(i,k)*dt2
@@ -1371,9 +1568,12 @@
        f2(i,k) = f2(i,k) + b_v2d(i,k)*dt2
      enddo
    enddo
+!$acc end parallel
 !
 ! copies here to avoid duplicate input args for tridin
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts,kte
      do i = its,ite
        cu(i,k) = au(i,k)
@@ -1381,6 +1581,7 @@
        r2(i,k) = f2(i,k)
      enddo
    enddo
+!$acc end parallel
 !
 !     solve tridiagonal problem for momentum
 !
@@ -1388,6 +1589,8 @@
 !
 !     recover tendencies of momentum
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(utend,vtend)
    do k = kte,kts,-1
      do i = its,ite
        utend = (f1(i,k)-ux(i,k))*rdt
@@ -1398,21 +1601,28 @@
        if(present(dvsfc)) dvsfc(i) = dvsfc(i) + vtend*conwrc*del(i,k)
      enddo
    enddo
+!$acc end parallel
 !
 ! paj: ctopo2=1 if topo_wind=0 (default)
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      if(present(ctopo).and.present(ctopo2)) then ! mchen for NMM
        u10(i) = ctopo2(i)*u10(i)+(1-ctopo2(i))*ux(i,1)
        v10(i) = ctopo2(i)*v10(i)+(1-ctopo2(i))*vx(i,1)
      endif !mchen
    enddo
+!$acc end parallel
 !
 !---- end of vertical diffusion
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its,ite
      kpbl1d(i) = kpbl(i)
    enddo
+!$acc end parallel
 !
    errmsg = 'bl_ysu_run OK'
    errflg = 0
@@ -1452,61 +1662,93 @@
    l = ite
    n = kte
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(fk)
    do i = its,l
      fk = 1./cm(i,1)
      au(i,1) = fk*cu(i,1)
      f1(i,1) = fk*r1(i,1)
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do it = 1,nt
+!$acc loop gang vector private(fk)
      do i = its,l
        fk = 1./cm1(i,1)
        f2(i,1,it) = fk*r2(i,1,it)
      enddo
    enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = kts+1,n-1
+!$acc loop gang vector private(fk)
      do i = its,l
        fk = 1./(cm(i,k)-cl(i,k)*au(i,k-1))
        au(i,k) = fk*cu(i,k)
        f1(i,k) = fk*(r1(i,k)-cl(i,k)*f1(i,k-1))
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do it = 1,nt
+!$acc loop seq
      do k = kts+1,n-1
+!$acc loop gang vector private(fk)
        do i = its,l
          fk = 1./(cm1(i,k)-cl(i,k)*au(i,k-1))
          f2(i,k,it) = fk*(r2(i,k,it)-cl(i,k)*f2(i,k-1,it))
        enddo
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(fk)
    do i = its,l
      fk = 1./(cm(i,n)-cl(i,n)*au(i,n-1))
      f1(i,n) = fk*(r1(i,n)-cl(i,n)*f1(i,n-1))
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do it = 1,nt
+!$acc loop gang vector private(fk)
      do i = its,l
        fk = 1./(cm1(i,n)-cl(i,n)*au(i,n-1))
        f2(i,n,it) = fk*(r2(i,n,it)-cl(i,n)*f2(i,n-1,it))
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do k = n-1,kts,-1
+!$acc loop gang vector
      do i = its,l
        f1(i,k) = f1(i,k)-au(i,k)*f1(i,k+1)
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do it = 1,nt
+!$acc loop seq
      do k = n-1,kts,-1
+!$acc loop gang vector
        do i = its,l
          f2(i,k,it) = f2(i,k,it)-au(i,k)*f2(i,k+1,it)
        enddo
      enddo
    enddo
+!$acc end parallel
 !
    end subroutine tridi2n
 !-------------------------------------------------------------------------------
@@ -1541,22 +1783,33 @@
    l = ite
    n = kte
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do  i = its,ite
      do k = kts,kte
        aul(i,k) = 0.
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do it = 1,nt
+!$acc loop gang vector private(fk)
      do i = its,l
        fk = 1./cm(i,1)
        aul(i,1) = fk*cu(i,1)
        f2(i,1,it) = fk*r2(i,1,it)
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do it = 1,nt
+!$acc loop seq
      do k = kts+1,n-1
+!$acc loop gang vector private(fk)
        do i = its,l
          fk = 1./(cm(i,k)-cl(i,k)*aul(i,k-1))
          aul(i,k) = fk*cu(i,k)
@@ -1564,26 +1817,37 @@
        enddo
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do it = 1,nt
+!$acc loop gang vector private(fk)
      do i = its,l
        fk = 1./(cm(i,n)-cl(i,n)*aul(i,n-1))
        f2(i,n,it) = fk*(r2(i,n,it)-cl(i,n)*f2(i,n-1,it))
      enddo
    enddo
+!$acc end parallel
 !
+!$acc parallel vector_length(32)
+!$acc loop seq
    do it = 1,nt
+!$acc loop seq
      do k = n-1,kts,-1
+!$acc loop gang vector
        do i = its,l
          f2(i,k,it) = f2(i,k,it)-aul(i,k)*f2(i,k+1,it)
        enddo
      enddo
    enddo
+!$acc end parallel
 !
    end subroutine tridin_ysu
 
 !=================================================================================================================
       subroutine get_pblh(kts,kte,zi,thetav1d,qke1d,zw1d,dz1d,landsea)
+!$acc routine seq
 ! Copied from MYNN PBL
 
       !---------------------------------------------------------------
