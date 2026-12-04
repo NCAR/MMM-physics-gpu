@@ -220,6 +220,7 @@
 !
 ! calculate length of grid for flow-blocking drag
 !
+!$acc kernels
    delx(its:ite) = dxmeter(its:ite)
    dely(its:ite) = dxmeter(its:ite)
    dxy4(its:ite,1)  = delx(its:ite)
@@ -250,6 +251,7 @@
 !
    komax = 0
    taufb = 0.0
+!$acc end kernels
 !
 !$acc parallel vector_length(32)
 !$acc loop gang vector collapse(2)
@@ -316,7 +318,9 @@
 !
 ! determine the level of maximum orographic height
 !
+!$acc kernels
    komax(:) = kbl(:)
+!$acc end kernels
 !
 !$acc parallel vector_length(32)
 !$acc loop gang vector
