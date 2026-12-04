@@ -46,6 +46,7 @@
  real(kind=kind_phys):: ralfdcp
  real(kind=kind_phys):: vtmpc1
  real(kind=kind_phys):: zrg
+!$acc declare create(alf,als,alv,cpd,g,rd,rv,rcpd,c2es,c5les,c5ies,r5alvcp,r5alscp,ralvdcp,ralsdcp,ralfdcp,vtmpc1,zrg)
 
  logical,parameter:: nonequil = .true.
  logical,parameter:: lmfpen   = .true.
@@ -117,6 +118,7 @@
  vtmpc1  = con_rv/con_rd-1.0
  zrg     = 1.0/con_grav
 
+!$acc update device(alf,als,alv,cpd,g,rd,rv,rcpd,c2es,c5les,c5ies,r5alvcp,r5alscp,ralvdcp,ralsdcp,ralfdcp,vtmpc1,zrg)
  errmsg = 'cu_ntiedtke_init OK'
  errflg = 0
 
