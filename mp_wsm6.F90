@@ -1696,7 +1696,7 @@
 
 !=================================================================================================================
  subroutine slope_rain(qrs,den,denfac,t,rslope,rslopeb,rslope2,rslope3,vt,its,ite,kts,kte)
-!$acc routine vector
+!$acc routine seq
 !=================================================================================================================
 
 !--- input arguments:
@@ -1721,7 +1721,6 @@
 !valid for mixing ratio > 1.e-9 kg/kg.
  lamdar(x,y)=   sqrt(sqrt(pidn0r/(x*y)))      ! (pidn0r/(x*y))**.25
 
-!$acc loop vector collapse(2) private(x)
  do k = kts, kte
    do i = its, ite
      if(qrs(i,k).le.qcrmin)then
@@ -1744,7 +1743,7 @@
 
 !=================================================================================================================
  subroutine slope_snow(qrs,den,denfac,t,rslope,rslopeb,rslope2,rslope3,vt,its,ite,kts,kte)
-!$acc routine vector
+!$acc routine seq
 !=================================================================================================================
 
 !--- input arguments:
@@ -1769,7 +1768,6 @@
 !valid for mixing ratio > 1.e-9 kg/kg.
  lamdas(x,y,z)= sqrt(sqrt(pidn0s*z/(x*y)))    ! (pidn0s*z/(x*y))**.25
 !
-!$acc loop vector collapse(2)
  do k = kts, kte
    do i = its, ite
      supcol = t0c-t(i,k)
@@ -1797,7 +1795,7 @@
 
 !=================================================================================================================
  subroutine slope_graup(qrs,den,denfac,t,rslope,rslopeb,rslope2,rslope3,vt,its,ite,kts,kte)
-!$acc routine vector
+!$acc routine seq
 !=================================================================================================================
 
 !--- input arguments:
@@ -1822,7 +1820,6 @@
 !valid for mixing ratio > 1.e-9 kg/kg.
  lamdag(x,y)=   sqrt(sqrt(pidn0g/(x*y)))      ! (pidn0g/(x*y))**.25
 
-!$acc loop vector collapse(2)
  do k = kts, kte
    do i = its, ite
 !---------------------------------------------------------------
@@ -1894,8 +1891,12 @@
 
 !-----------------------------------------------------------------------------------------------------------------
 
+!$acc kernels
  precip(:) = 0.0
+!$acc end kernels
 
+!$acc parallel loop gang vector private(dz,qq,ww,den,denfac,tk,wd,wi,zi,za,dza,qa,qr,qmi,qpi,qn,wa,was,tmp,tmp1,tmp2,tmp3, &
+!$acc tl,tl2,qql,dql,qqd,th,th2,qqh,dqh,zsum,qsum,dim,dip,c1,con1,fa1,fa2,allold,allnew,zz,dzamin,cflmax,decfl,n,m,kk,kb,kt,k)
  i_loop: do i=1,im
     dz(:) = dzl(i,:)
     qq(:) = rql(i,:)
@@ -2089,6 +2090,7 @@
 ! replace the new values
     rql(i,:) = qn(:)
  enddo i_loop
+!$acc end parallel loop
 
  end subroutine nislfv_rain_plm
 
@@ -2141,10 +2143,14 @@
 
 !-----------------------------------------------------------------------------------------------------------------
 
+!$acc kernels
  precip(:) = 0.0
  precip1(:) = 0.0
  precip2(:) = 0.0
+!$acc end kernels
 
+!$acc parallel loop gang vector private(dz,qq,qq2,ww,den,denfac,tk,wd,wi,zi,za,dza,qa,qa2,qr,qr2,qmi,qpi,qn,wa,wa2,was,tmp,tmp1,tmp2,tmp3, &
+!$acc tl,tl2,qql,dql,qqd,th,th2,qqh,dqh,zsum,qsum,dim,dip,c1,con1,fa1,fa2,allold,allnew,zz,dzamin,cflmax,decfl,n,m,kk,kb,kt,k,ist)
  i_loop: do i=1,im
     dz(:) = dzl(i,:)
     qq(:) = rql(i,:)
@@ -2367,6 +2373,7 @@
     enddo ist_loop
 
  enddo i_loop
+!$acc end parallel loop
 
  end subroutine nislfv_rain_plm6
 
