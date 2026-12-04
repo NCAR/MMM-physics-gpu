@@ -611,7 +611,7 @@
 !$acc end parallel                                                       
    endif                                                             
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(fbdcd,fbdke,fbdpe,kblk,tautem,zblk)
+!$acc loop gang vector private(fbdcd,fbdke,fbdpe,kblk,tautem,zblk,k)
    do i = its,ite
      if (.not.ldrag(i)) then
 !
