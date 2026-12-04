@@ -835,7 +835,7 @@
 !
    if (ysu_topdown_pblmix)then
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(bruptmp,definebrup,spdk2)
+!$acc loop gang vector private(bruptmp,definebrup,spdk2,k)
      do i = its,ite
         kpblold(i) = kpbl(i)
         definebrup=.false.
@@ -953,7 +953,7 @@
 !     estimate the entrainment parameters
 !
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(bfx0,brint,delb,dqx,dthx,dux,dvx,ent_eff,gamfac,k,radflux,radsum,rcldb,rvls,templ,temps,tmp1,wm3)
+!$acc loop gang vector private(bfx0,brint,delb,dqx,dthx,dux,dvx,ent_eff,gamfac,k,radflux,radsum,rcldb,rvls,templ,temps,tmp1,wm3,kk)
    do i = its,ite
      cloudflg(i)=.false. 
      if(pblflg(i)) then
@@ -1270,7 +1270,7 @@
 !--- compute tridiagonal matrix elements for water vapor, cloud water, and cloud ice:
    !--- initialization of k-coefficient above the PBL.
 !$acc parallel vector_length(32)
-!$acc loop gang vector
+!$acc loop gang vector private(k)
    do i = its,ite
       do k = kts,kte-1
          if(k .ge. kpbl(i)) xkzq(i,k) = xkzh(i,k)
@@ -1280,7 +1280,7 @@
 
    !--- water vapor:
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(dsdz2,dsdzq,dsig,dtodsd,dtodsu,rdz,tem1)
+!$acc loop gang vector private(dsdz2,dsdzq,dsig,dtodsd,dtodsu,rdz,tem1,k)
    do i = its,ite
       do k = kts,kte
          au(i,k) = 0.
@@ -1337,7 +1337,7 @@
    call tridin_ysu(al,adv,cu,r1,au,f1,its,ite,kts,kte,1)
 
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(qtend)
+!$acc loop gang vector private(qtend,k)
    do i = its,ite
       do k = kte,kts,-1
          qtend = (f1(i,k)-qvx(i,k))*rdt
@@ -1350,7 +1350,7 @@
    !--- cloud water:
    if(f_qc) then
 !$acc parallel vector_length(32)
-!$acc loop gang vector
+!$acc loop gang vector private(k)
       do i = its,ite
          do k = kts,kte
             f1(i,k) = qcxl(i,k)
@@ -1361,7 +1361,7 @@
       call tridin_ysu(al,ad,cu,r1,au,f1,its,ite,kts,kte,1)
 
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(qtend)
+!$acc loop gang vector private(qtend,k)
       do i = its,ite
          do k = kte,kts,-1
             qtend = (f1(i,k)-qcxl(i,k))*rdt
@@ -1374,7 +1374,7 @@
    !--- cloud ice:
    if(f_qi) then
 !$acc parallel vector_length(32)
-!$acc loop gang vector
+!$acc loop gang vector private(k)
       do i = its,ite
          do k = kts,kte
             f1(i,k) = qixl(i,k)
@@ -1385,7 +1385,7 @@
       call tridin_ysu(al,ad,cu,r1,au,f1,its,ite,kts,kte,1)
 
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(qtend)
+!$acc loop gang vector private(qtend,k)
       do i = its,ite
          do k = kte,kts,-1
             qtend = (f1(i,k)-qixl(i,k))*rdt
@@ -1399,7 +1399,7 @@
    !    be vertically-mixed, if nmix=0 (number of tracers) then the loop is skipped
    do n = 1, nmix
 !$acc parallel vector_length(32)
-!$acc loop gang vector
+!$acc loop gang vector private(k)
       do i = its,ite
          do k = kts,kte
             f1(i,k) = qmix(i,k,n)
@@ -1410,7 +1410,7 @@
       call tridin_ysu(al,ad,cu,r1,au,f1,its,ite,kts,kte,1)
 
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(qtend)
+!$acc loop gang vector private(qtend,k)
       do i = its,ite
          do k = kte,kts,-1
             qtend = (f1(i,k)-qmix(i,k,n))*rdt
@@ -1424,7 +1424,7 @@
 !  compute tridiagonal matrix elements for momentum
 !
 !$acc parallel vector_length(32)
-!$acc loop gang vector
+!$acc loop gang vector private(k)
    do i = its,ite
      do k = kts,kte
        au(i,k) = 0.
@@ -1439,7 +1439,7 @@
 ! paj: ctopo=1 if topo_wind=0 (default)
 !raquel---paj tke code (could be replaced with shin-hong tke in future
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(thvx_1d,tke_1d,zq_1d,dzq_1d,fluxc,rlamdz,vconv,vconvc,vconvlim,vconvnew,zk)
+!$acc loop gang vector private(thvx_1d,tke_1d,zq_1d,dzq_1d,fluxc,rlamdz,vconv,vconvc,vconvlim,vconvnew,zk,k)
    do i = its,ite
       do k= kts, kte-1
         shear_ysu(i,k)=xkzm(i,k)*((-hgamu(i)/hpbl(i)+(ux(i,k+1)-ux(i,k))/dza(i,k+1))*(ux(i,k+1)-ux(i,k))/dza(i,k+1) &
@@ -1784,7 +1784,7 @@
    n = kte
 !
 !$acc parallel vector_length(32)
-!$acc loop gang vector
+!$acc loop gang vector private(k)
    do  i = its,ite
      do k = kts,kte
        aul(i,k) = 0.
