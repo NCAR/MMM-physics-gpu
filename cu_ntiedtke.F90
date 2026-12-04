@@ -1933,7 +1933,7 @@
 
       needreset = .false.
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(ikb,ikt,needreset)
+!$acc loop gang vector private(ikb,ikt) reduction(.or.:needreset)
       do jl=1,klon
         ikb = kcbot(jl)
         ikt = kctop(jl)
