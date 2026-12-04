@@ -521,19 +521,15 @@
 !      denfac(i,k) = sqrt(den0/den(i,k))
 !    enddo
 !  enddo
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(temp)
    do k = kts, kte
      do i = its,ite
-       dvec1(i) = den(i,k)
-     enddo
-     call vrec(tvec1,dvec1,ite-its+1)
-     do i = its, ite
-       tvec1(i) = tvec1(i)*den0
-     enddo
-     call vsqrt(dvec1,tvec1,ite-its+1)
-     do i = its,ite
-        denfac(i,k) = dvec1(i)
+       temp = (1.0/den(i,k))*den0
+       denfac(i,k) = sqrt(temp)
      enddo
    enddo
+!$acc end parallel
 !
 ! Inline expansion for fpvs
 !  qsat(i,k,1) = fpvs(t(i,k),0,rd,rv,cpv,cliq,cice,xlv0,xls,psat,t0c)
@@ -576,6 +572,8 @@
 ! initialize the variables for microphysical physics
 !
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts, kte
      do i = its, ite
        prevp(i,k) = 0.
@@ -616,9 +614,12 @@
        xni(i,k) = 1.e3
      enddo
    enddo
+!$acc end parallel
 !-------------------------------------------------------------
 ! Ni: ice crystal number concentraiton   [HDC 5c]
 !-------------------------------------------------------------
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(temp)
    do k = kts, kte
      do i = its, ite
        temp = (den(i,k)*max(qi(i,k),qmin))
@@ -631,6 +632,9 @@
 ! compute the fallout term:
 ! first, vertical terminal velosity for minor loops
 !----------------------------------------------------------------
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts, kte
      do i = its, ite
        qrs_tmp(i,k,1) = qr(i,k)
@@ -638,9 +642,12 @@
        qrs_tmp(i,k,3) = qg(i,k)
      enddo
    enddo
+!$acc end parallel
    call slope_wsm6(qrs_tmp,den_tmp,denfac,t,rslope,rslopeb,rslope2,rslope3, &
                    work1,its,ite,kts,kte)
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kte, kts, -1
      do i = its, ite
        workr(i,k) = work1(i,k,1)
@@ -657,10 +664,13 @@
        if(qr(i,k).le.0.0) workr(i,k) = 0.0
      enddo
    enddo
+!$acc end parallel
    call nislfv_rain_plm(idim,kdim,den_tmp,denfac,t,delz_tmp,workr,denqrs1,  &
                         delqrs1,dtcld,1,1)
    call nislfv_rain_plm6(idim,kdim,den_tmp,denfac,t,delz_tmp,worka,         &
                          denqrs2,denqrs3,delqrs2,delqrs3,dtcld,1,1)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts, kte
      do i = its, ite
        qr(i,k) = max(denqrs1(i,k)/den(i,k),0.)
@@ -671,11 +681,17 @@
        fall(i,k,3) = denqrs3(i,k)*worka(i,k)/delz(i,k)
      enddo
    enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its, ite
      fall(i,1,1) = delqrs1(i)/delz(i,1)/dtcld
      fall(i,1,2) = delqrs2(i)/delz(i,1)/dtcld
      fall(i,1,3) = delqrs3(i)/delz(i,1)/dtcld
    enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts, kte
      do i = its, ite
        qrs_tmp(i,k,1) = qr(i,k)
@@ -683,9 +699,12 @@
        qrs_tmp(i,k,3) = qg(i,k)
      enddo
    enddo
+!$acc end parallel
    call slope_wsm6(qrs_tmp,den_tmp,denfac,t,rslope,rslopeb,rslope2,rslope3, &
                    work1,its,ite,kts,kte)
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(supcol,xlf,coeres)
    do k = kte, kts, -1
      do i = its, ite
        supcol = t0c-t(i,k)
@@ -726,9 +745,12 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !---------------------------------------------------------------
 ! Vice [ms-1] : fallout of ice crystal [HDC 5a]
 !---------------------------------------------------------------
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(xmi, diameter)
    do k = kte, kts, -1
      do i = its, ite
        if(qi(i,k).le.0.) then
@@ -740,28 +762,40 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 !  forward semi-laglangian scheme (JH), PCM (piecewise constant),  (linear)
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kte, kts, -1
      do i = its, ite
        denqci(i,k) = den(i,k)*qi(i,k)
      enddo
    enddo
+!$acc end parallel
    call nislfv_rain_plm(idim,kdim,den_tmp,denfac,t,delz_tmp,work1c,denqci,  &
                         delqi,dtcld,1,0)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts, kte
      do i = its, ite
        qi(i,k) = max(denqci(i,k)/den(i,k),0.)
      enddo
    enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector
    do i = its, ite
      fallc(i,1) = delqi(i)/delz(i,1)/dtcld
    enddo
+!$acc end parallel
 !
 !----------------------------------------------------------------
 !      rain (unit is mm/sec;kgm-2s-1: /1000*delt ===> m)==> mm for wrf
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(fallsum, fallsum_qsi, fallsum_qg)
    do i = its, ite
      fallsum = fall(i,kts,1)+fall(i,kts,2)+fall(i,kts,3)+fallc(i,kts)
      fallsum_qsi = fall(i,kts,2)+fallc(i,kts)
@@ -794,11 +828,15 @@
         if(fallsum.gt.0.)sr(i)=(tstepsnow(i) + tstepgraup(i))/(rainncv(i)+1.e-12)
      endif
    enddo
+!$acc end parallel
 !
 !---------------------------------------------------------------
 ! pimlt: instantaneous melting of cloud ice [HL A47] [RH83 A28]
 !       (T>T0: I->C)
 !---------------------------------------------------------------
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(supcol, xlf, supcolt, pfrzdtc, &
+!$acc temp, pfrzdtr)
    do k = kts, kte
      do i = its, ite
        supcol = t0c-t(i,k)
@@ -852,11 +890,14 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 !
 !----------------------------------------------------------------
 ! update the slope parameters for microphysics computation
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts, kte
      do i = its, ite
        qrs_tmp(i,k,1) = qr(i,k)
@@ -864,6 +905,7 @@
        qrs_tmp(i,k,3) = qg(i,k)
      enddo
    enddo
+!$acc end parallel
    call slope_wsm6(qrs_tmp,den_tmp,denfac,t,rslope,rslopeb,rslope2,rslope3, &
                    work1,its,ite,kts,kte)
 !------------------------------------------------------------------
@@ -872,6 +914,8 @@
 !        (ry88, y93, h85)
 ! work2: parameter associated with the ventilation effects(y93)
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts, kte
      do i = its, ite
        work1(i,k,1) = diffac(xl(i,k),p(i,k),t(i,k),den(i,k),qsat(i,k,1))
@@ -879,6 +923,7 @@
        work2(i,k) = venfac(p(i,k),t(i,k),den(i,k))
      enddo
    enddo
+!$acc end parallel
 !
 !===============================================================
 !
@@ -888,6 +933,8 @@
 !
 !===============================================================
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(supsat, satdt, coeres)
    do k = kts, kte
      do i = its, ite
        supsat = max(q(i,k),qmin)-qsat(i,k,1)
@@ -925,6 +972,7 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 !===============================================================
 !
@@ -939,6 +987,10 @@
 !
 !===============================================================
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(supcol, supsat, satdt, ifsat, &
+!$acc temp, eacrs, xmi, diameter, vt2i, vt2r, vt2s, vt2g, vt2ave, acrfac, &
+!$acc egi, xlf, supice, coeres, xni0, roqi0, qimax, alpha2)
    do k = kts, kte
      do i = its, ite
        supcol = t0c-t(i,k)
@@ -1218,12 +1270,16 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 !
 !----------------------------------------------------------------
 !     check mass conservation of generation terms and feedback to the
 !     large scale
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(delta2, delta3, value, source, &
+!$acc factor, xlf, xlwork2)
    do k = kts, kte
      do i = its, ite
 !
@@ -1410,6 +1466,7 @@
        endif
      enddo
    enddo
+!$acc end parallel
 !
 ! Inline expansion for fpvs
 !  qsat(i,k,1) = fpvs(t(i,k),0,rd,rv,cpv,cliq,cice,xlv0,xls,psat,t0c)
@@ -1424,6 +1481,8 @@
    dldti=cvap-cice
    xai=-dldti/rv
    xbi=xai+hsub/(rv*ttp)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(tr)
    do k = kts, kte
      do i = its, ite
        tr=ttp/t(i,k)
@@ -1442,12 +1501,15 @@
        qsat(i,k,2) = max(qsat(i,k,2),qmin)
      enddo
    enddo
+!$acc end parallel
 !
 !----------------------------------------------------------------
 ! pcond: condensational/evaporational rate of cloud water [HL A46] [RH83 A6]
 ! if there exists additional water vapor condensated/if
 ! evaporation of cloud water is not enough to remove subsaturation
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts, kte
      do i = its, ite
        work1(i,k,1) = conden(t(i,k),q(i,k),qsat(i,k,1),xl(i,k),cpm(i,k))
@@ -1460,17 +1522,21 @@
          t(i,k) = t(i,k)+pcond(i,k)*xl(i,k)/cpm(i,k)*dtcld
      enddo
    enddo
+!$acc end parallel
 !
 !
 !----------------------------------------------------------------
 ! padding for small values
 !
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
    do k = kts, kte
      do i = its, ite
        if(qc(i,k).le.qmin) qc(i,k) = 0.0
        if(qi(i,k).le.qmin) qi(i,k) = 0.0
      enddo
    enddo
+!$acc end parallel
  enddo                  ! big loops
 
  if(present(rainprod2d) .and. present(evapprod2d)) then
@@ -1489,7 +1555,6 @@
 
  errmsg = 'mp_wsm6_run OK'
  errflg = 0
-
  end subroutine mp_wsm6_run
 
 !=================================================================================================================
