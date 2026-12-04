@@ -14,6 +14,7 @@
  real(kind=kind_phys),parameter:: ozo   = 1.59e-5
 
  real(kind=kind_phys),dimension(0:1000 ),save:: psim_stab,psim_unstab,psih_stab,psih_unstab
+!$acc declare create(psim_stab,psim_unstab,psih_stab,psih_unstab)
 
 
  contains
@@ -48,6 +49,7 @@
     psih_unstab(n)=psih_unstable_full(zolf)
  enddo
 
+!$acc update device(psim_stab,psim_unstab,psih_stab,psih_unstab)
  errmsg = 'sf_sfclayrev_init OK'
  errflg = 0
 
