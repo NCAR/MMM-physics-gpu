@@ -115,6 +115,8 @@
  if(.not. do_microp_re) return
 
 !--- initialization of effective radii of cloud water, cloud ice, and snow to background values:
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do k = kts,kte
    do i = its,ite
       re_qc(i,k) = re_qc_bg
@@ -122,12 +124,15 @@
       re_qs(i,k) = re_qs_bg
    enddo
  enddo
+!$acc end parallel
 
 !--- computation of effective radii:
  has_qc = .false.
  has_qi = .false.
  has_qs = .false.
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) reduction(.or.:has_qc,has_qi,has_qs) private(temp)
  do k = kts,kte
    do i = its,ite
      ! for cloud
@@ -145,8 +150,11 @@
      if (rqs(i,k).gt.R1) has_qs = .true.
    enddo
  enddo
+!$acc end parallel
 
  if (has_qc) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(lamdac)
    do k = kts,kte
      do i = its,ite
        if (rqc(i,k).le.R1) CYCLE
@@ -154,9 +162,12 @@
        re_qc(i,k) =  max(2.51E-6,min(1.5*(1.0/lamdac),re_qc_max))
      enddo
    enddo
+!$acc end parallel
  endif
 
  if (has_qi) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(diai)
    do k = kts,kte
      do i = its,ite
        if (rqi(i,k).le.R1 .or. rni(i,k).le.R2) CYCLE
@@ -164,9 +175,12 @@
        re_qi(i,k) = max(10.01E-6,min(0.75*0.163*diai,re_qi_max))
      enddo
    enddo
+!$acc end parallel
  endif
 
  if (has_qs) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(k,supcol,n0sfac,lamdas)
    do i = its,ite
      do k = kts,kte
        if (rqs(i,k).le.R1) CYCLE
@@ -176,9 +190,12 @@
        re_qs(i,k) = max(25.E-6,min(0.5*(1./lamdas),re_qs_max))
      enddo
    enddo
+!$acc end parallel
  endif
 
 !--- limit effective radii of cloud water, cloud ice, and snow to maximum values:
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do k = kts,kte
    do i = its,ite
       re_qc(i,k) = max(re_qc_bg,min(re_qc(i,k),re_qc_max))
@@ -186,6 +203,7 @@
       re_qs(i,k) = max(re_qs_bg,min(re_qs(i,k),re_qs_max))
    enddo
  enddo
+!$acc end parallel
 
  errmsg = 'mp_wsm6_effectRad_run OK'
  errflg = 0
