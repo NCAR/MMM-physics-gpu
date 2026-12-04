@@ -705,8 +705,9 @@
 !$acc end parallel
 !
 !$acc parallel vector_length(32)
-!$acc loop gang vector collapse(2) private(spdk2)
+!$acc loop seq
    do k = 2,klpbl
+!$acc loop gang vector private(spdk2)
      do i = its,ite
        if(.not.stable(i))then
          brdn(i) = brup(i)
@@ -817,8 +818,9 @@
 !$acc end parallel
 !
 !$acc parallel vector_length(32)
-!$acc loop gang vector collapse(2) private(spdk2)
+!$acc loop seq
    do k = 2,klpbl
+!$acc loop gang vector private(spdk2)
      do i = its,ite
        if(.not.stable(i).and.pblflg(i))then
          brdn(i) = brup(i)
@@ -917,8 +919,9 @@
 !$acc end parallel
 !
 !$acc parallel vector_length(32)
-!$acc loop gang vector collapse(2) private(spdk2)
+!$acc loop seq
    do k = 2,klpbl
+!$acc loop gang vector private(spdk2)
      do i = its,ite
        if(.not.stable(i))then
          brdn(i) = brup(i)
@@ -1250,8 +1253,9 @@
 !     recover tendencies of heat
 !
 !$acc parallel vector_length(32)
-!$acc loop gang vector collapse(2) private(ttend)
+!$acc loop seq
    do k = kte,kts,-1
+!$acc loop gang vector private(ttend)
      do i = its,ite
 #if (NEED_B4B_DURING_CCPP_TESTING == 1)
        ttend = (f1(i,k)-thx(i,k)+300.)*rdt*pi2d(i,k)
@@ -1590,8 +1594,9 @@
 !     recover tendencies of momentum
 !
 !$acc parallel vector_length(32)
-!$acc loop gang vector collapse(2) private(utend,vtend)
+!$acc loop seq
    do k = kte,kts,-1
+!$acc loop gang vector private(utend,vtend)
      do i = its,ite
        utend = (f1(i,k)-ux(i,k))*rdt
        vtend = (f2(i,k)-vx(i,k))*rdt
