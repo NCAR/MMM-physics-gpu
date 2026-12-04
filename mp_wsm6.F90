@@ -69,6 +69,7 @@
 !$acc declare create(pidn0r,pidn0s,pidn0g)
 !$acc declare create(pvtr,pvts,bvtg)
 !$acc declare create(pvtg)
+!$acc declare create(pidnc)
 
 
  contains
@@ -178,6 +179,7 @@
 !$acc rsloperbmax, rslopesbmax, rslopegbmax, rsloper2max, rslopes2max, &
 !$acc rslopeg2max, rsloper3max, rslopes3max, rslopeg3max, pidn0r, pidn0s, &
 !$acc pidn0g, pvtr, pvts, bvtg, pvtg)
+!$acc update device(pidnc)
 
 !+---+-----------------------------------------------------------------+
 !.. Set these variables needed for computing radar reflectivity.  These
