@@ -3692,6 +3692,7 @@
 !----------------------------------------------------------------------
 !     1.           define constants
 !                  ----------------
+!pgi$r opt=1
       zqmax=0.5
 
 !     2.           calculate condensation and adjust t and q accordingly
