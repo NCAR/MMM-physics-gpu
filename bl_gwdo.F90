@@ -350,7 +350,7 @@
 ! wd   w   s  sw  nw   e   n  ne  se
 !
 !$acc parallel vector_length(32)
-!$acc loop gang vector private(idir,nwd,wdir)
+!$acc loop gang vector private(idir,nwd,wdir,ol4p)
    do i = its,ite                      
      oa4(i,1) = oa2d1(i)
      oa4(i,2) = oa2d2(i)
