@@ -1640,6 +1640,8 @@
  lamdas(x,y,z)= sqrt(sqrt(pidn0s*z/(x*y)))    ! (pidn0s*z/(x*y))**.25
  lamdag(x,y)=   sqrt(sqrt(pidn0g/(x*y)))      ! (pidn0g/(x*y))**.25
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2) private(supcol)
  do k = kts, kte
    do i = its, ite
      supcol = t0c-t(i,k)
@@ -1688,6 +1690,7 @@
      if(qrs(i,k,3).le.0.0) vt(i,k,3) = 0.0
    enddo
  enddo
+!$acc end parallel
 
  end subroutine slope_wsm6
 
