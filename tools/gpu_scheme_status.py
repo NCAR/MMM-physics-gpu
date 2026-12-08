@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
-"""Write GPU_SCHEME_STATUS.md: which MMM-physics schemes run on the GPU in MPAS-A and how
-far each one is validated.
+"""Write GPU_SCHEME_STATUS.md: which MMM-physics schemes are being ported to the GPU in MPAS-A.
 
 One row per scheme in tools/gpu_scheme_status.json, one column per MPAS-A physics suite
-(mesoscale_reference, convection_permitting):
-  🧪  (before the mark) a CPU unit test exists: tests/unit/test_<stem>.pf on the
-      NCAR/MPAS-Model-CI ref given with --unit-test-ref
-  ✅  ported and validated on the GPU: the scheme's files carry OpenACC directives at --ref,
-      and an MPAS-A GPU ensemble consistency test (ECT) passed with an MMM-physics-gpu commit
-      whose copy of those files is identical to --ref
-  🔶  ported, not validated at --ref: OpenACC directives present, but no GPU ECT pass covers
-      the current files (never tested, or the files changed after the last pass)
-  ❌  not ported: no OpenACC directives (runs on the CPU)
-  😀  (last) optimized on the CPU and the GPU ("optimized": true in the JSON)
-  ²   validated in another suite only (the scheme is shared; this suite's case was not run)
+(mesoscale_reference, convection_permitting), with one of two marks:
+  ❌  not ported: no OpenACC directives in the scheme's files at --ref (runs on the CPU)
+  🚧  porting in progress: the scheme's files carry OpenACC directives at --ref
   (blank) the scheme is not in that suite
+Two information columns follow:
+  Unit test: a CPU unit test exists (tests/unit/test_<stem>.pf on the NCAR/MPAS-Model-CI ref
+      given with --unit-test-ref)
+  Last GPU ECT pass: the newest MPAS-A GPU ensemble consistency test (ECT) that passed with an
+      MMM-physics-gpu commit whose copy of the scheme's files is identical to --ref
 
 Evidence comes from files only:
   * --ect-results: directories with the GPU harness's ect_<label>.RESULT files. A file counts
@@ -47,7 +43,7 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(REPO, "tools", "gpu_scheme_status.json")
-OK, PART, NO, TEST, OPTIMIZED, OTHER = "✅", "🔶", "❌", "🧪", "😀", "²"
+NO, PROGRESS = "❌", "🚧"
 LABELS = {"mesoscale_reference": "mesoscale_reference", "convection_permitting": "convection_permitting"}
 ONE_TIME = re.compile(r"init|final|table", re.I)
 
@@ -209,7 +205,7 @@ def main():
         acc = sum(len(_ACC.findall(t)) for t in texts.values())
 
         # Validation: a passing GPU ECT whose commit has these files identical to ref.
-        valid_suites, latest, stale = set(), None, None
+        latest, stale = None, None
         for commit, suite, label, job, _path, reverts in passes_newest_first:
             if git(REPO, "cat-file", "-e", commit + "^{commit}", check=False).returncode != 0:
                 print(f"warning: {label}: commit {commit[:9]} not in this repository", file=sys.stderr)
@@ -219,44 +215,33 @@ def main():
             if not tested_acc:
                 continue
             if same_files(REPO, commit, args.ref, files, reverts):
-                valid_suites.add(suite)
                 used.add((label, job, commit[:7], suite))
                 latest = latest or (commit[:7], label, job, suite)
             else:
                 stale = stale or (commit[:7], label, job, suite)
         for entry in config.get("verified", []):
             if entry["scheme"] == name and same_files(REPO, entry["commit"], args.ref, files):
-                valid_suites.add(entry.get("suite", args.ect_suite))
                 latest = latest or (entry["commit"][:7], entry.get("evidence", "see JSON"), "",
                                     entry.get("suite", args.ect_suite))
 
-        if not acc:
-            mark = NO
-        elif valid_suites:
-            mark = OK
-        else:
-            mark = PART
+        mark = PROGRESS if acc else NO
         cells = []
         for suite, options in suites.items():
             if name not in options:
                 cells.append("")
                 continue
-            cell = (f"{TEST} " if scheme.get("unit_test") in stems else "") + mark
-            if mark == OK and suite not in valid_suites:
-                cell += OTHER
-            if scheme.get("optimized"):
-                cell += f" {OPTIMIZED}"
-            cells.append(cell)
-            counts[suite][0 if mark == OK else 1] += 1
+            cells.append(mark)
+            counts[suite][0 if acc else 1] += 1
         if latest:
-            evidence = f"GPU ECT {latest[1]}" + (f" (job {latest[2]})" if latest[2] else "") + \
+            evidence = f"{latest[1]}" + (f" (job {latest[2]})" if latest[2] else "") + \
                        f", commit `{latest[0]}`, {latest[3]}"
         elif stale and acc:
-            evidence = f"no GPU ECT with these files (newest pass: {stale[1]}, job {stale[2]}, `{stale[0]}`)"
+            evidence = f"none with these files (newest pass: {stale[1]}, job {stale[2]}, `{stale[0]}`)"
         else:
-            evidence = "no GPU ECT yet" if acc else ""
+            evidence = "none yet" if acc else ""
+        unit = "yes" if scheme.get("unit_test") in stems else ""
         rows.append(f"| `{name}` | {scheme.get('slot', '')} | " + " | ".join(cells) +
-                    f" | {acc} | {evidence} |")
+                    f" | {acc} | {unit} | {evidence} |")
 
         # Details: per file, per routine.
         lines = [f"### `{name}`", ""]
@@ -281,28 +266,25 @@ def main():
     today = datetime.date.today().isoformat()
     text = f"""# GPU status of the MMM-physics schemes in MPAS-A
 
-Which MMM-physics schemes run on the GPU (OpenACC, CUDA managed memory) when MPAS-A uses them,
-by MPAS-A physics suite, and how far each is validated. Schemes in MPAS-A itself (RRTMG,
-cld_fraction, Noah, Thompson, Grell-Freitas) are tracked in NCAR/MPAS-Model-CI.
+Which MMM-physics schemes are being ported to the GPU (OpenACC, CUDA managed memory), by MPAS-A
+physics suite. Schemes in MPAS-A itself (RRTMG, cld_fraction, Noah, Thompson, Grell-Freitas) are
+tracked in NCAR/MPAS-Model-CI.
 
-- {TEST} a CPU unit test exists (pFUnit, NCAR/MPAS-Model-CI `tests/unit`)
-- {OK} ported and validated on the GPU: an MPAS-A GPU ensemble consistency test (ECT) passed
-  with these exact files
-- {PART} ported (OpenACC directives present), not validated with the current files
 - {NO} not ported: runs on the CPU
-- {OPTIMIZED} optimized on the CPU and the GPU
-- {OTHER} validated in another suite only (shared scheme)
+- {PROGRESS} porting in progress: OpenACC directives are in the code
 - blank: not in that suite
+
+**Unit test**: a CPU unit test exists (pFUnit, NCAR/MPAS-Model-CI `tests/unit`).
+**Last GPU ECT pass**: the newest MPAS-A GPU ensemble consistency test that passed with exactly
+these files. ECT checks statistical consistency with a CPU ensemble; it is not bit-for-bit.
 
 Generated {today} by `tools/gpu_scheme_status.py` for `{args.ref}` (`{ref}`).
 GPU ECT passes read: {len(passes)}, of which {len(used)} cover the current files of at least one
-scheme (listed at the end). The table shows the newest one per scheme.
-Unit tests read from: {unit_source or "not given"}.
-ECT checks statistical consistency with a CPU ensemble; it is not a bit-for-bit test.
+scheme (listed at the end). Unit tests read from: {unit_source or "not given"}.
 
-| Scheme | Slot | {" | ".join(LABELS.get(s, s) for s in suites)} | `!$acc` lines | Last GPU validation |
-|---|---|{"|".join([":-:"] * len(suites))}|--:|---|
-| **{OK} / schemes in suite** | | {header} | | |
+| Scheme | Slot | {" | ".join(LABELS.get(s, s) for s in suites)} | `!$acc` lines | Unit test | Last GPU ECT pass |
+|---|---|{"|".join([":-:"] * len(suites))}|--:|:-:|---|
+| **{PROGRESS} / schemes in suite** | | {header} | | | |
 """ + "\n".join(rows) + """
 
 ## Details by scheme

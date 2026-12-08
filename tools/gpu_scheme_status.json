@@ -3,7 +3,7 @@
     "Input for tools/gpu_scheme_status.py. One entry per MMM-physics scheme as MPAS-A selects it.",
     "name: the MPAS-A option value (config_*_scheme). files: every source file of the scheme.",
     "unit_test: stem of tests/unit/test_<stem>.pf on the MPAS-Model-CI unit-test ref (optional).",
-    "optimized: true once the scheme is optimized on CPU and GPU. notes: short, shown in the details.",
+    "notes: short, shown in the details.",
     "verified: GPU validation that the ECT result files cannot show (commit = MMM-physics-gpu commit tested)."
   ],
   "suites": {

@@ -1,34 +1,31 @@
 # GPU status of the MMM-physics schemes in MPAS-A
 
-Which MMM-physics schemes run on the GPU (OpenACC, CUDA managed memory) when MPAS-A uses them,
-by MPAS-A physics suite, and how far each is validated. Schemes in MPAS-A itself (RRTMG,
-cld_fraction, Noah, Thompson, Grell-Freitas) are tracked in NCAR/MPAS-Model-CI.
+Which MMM-physics schemes are being ported to the GPU (OpenACC, CUDA managed memory), by MPAS-A
+physics suite. Schemes in MPAS-A itself (RRTMG, cld_fraction, Noah, Thompson, Grell-Freitas) are
+tracked in NCAR/MPAS-Model-CI.
 
-- 🧪 a CPU unit test exists (pFUnit, NCAR/MPAS-Model-CI `tests/unit`)
-- ✅ ported and validated on the GPU: an MPAS-A GPU ensemble consistency test (ECT) passed
-  with these exact files
-- 🔶 ported (OpenACC directives present), not validated with the current files
 - ❌ not ported: runs on the CPU
-- 😀 optimized on the CPU and the GPU
-- ² validated in another suite only (shared scheme)
+- 🚧 porting in progress: OpenACC directives are in the code
 - blank: not in that suite
+
+**Unit test**: a CPU unit test exists (pFUnit, NCAR/MPAS-Model-CI `tests/unit`).
+**Last GPU ECT pass**: the newest MPAS-A GPU ensemble consistency test that passed with exactly
+these files. ECT checks statistical consistency with a CPU ensemble; it is not bit-for-bit.
 
 Generated 2026-12-08 by `tools/gpu_scheme_status.py` for `gpu-openacc` (`540322c`).
 GPU ECT passes read: 31, of which 22 cover the current files of at least one
-scheme (listed at the end). The table shows the newest one per scheme.
-Unit tests read from: MPAS-Model-CI `origin/unit-test-wsm6` (1bb50d938).
-ECT checks statistical consistency with a CPU ensemble; it is not a bit-for-bit test.
+scheme (listed at the end). Unit tests read from: MPAS-Model-CI `origin/unit-test-wsm6` (1bb50d938).
 
-| Scheme | Slot | mesoscale_reference | convection_permitting | `!$acc` lines | Last GPU validation |
-|---|---|:-:|:-:|--:|---|
-| **✅ / schemes in suite** | | **5/5** | **1/3** | | |
-| `mp_wsm6` | microphysics | 🧪 ✅ |  | 154 | GPU ECT gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
-| `cu_ntiedtke` | convection | ✅ |  | 398 | GPU ECT gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
-| `bl_ysu` | pbl | ✅ |  | 269 | GPU ECT gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
-| `bl_ysu_gwdo` | gwdo | ✅ | ✅² | 102 | GPU ECT gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
-| `sf_monin_obukhov_rev` | surface layer | ✅ |  | 67 | GPU ECT gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
-| `bl_mynn` | pbl |  | ❌ | 0 |  |
-| `sf_mynn` | surface layer |  | ❌ | 0 |  |
+| Scheme | Slot | mesoscale_reference | convection_permitting | `!$acc` lines | Unit test | Last GPU ECT pass |
+|---|---|:-:|:-:|--:|:-:|---|
+| **🚧 / schemes in suite** | | **5/5** | **1/3** | | | |
+| `mp_wsm6` | microphysics | 🚧 |  | 154 | yes | gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
+| `cu_ntiedtke` | convection | 🚧 |  | 398 |  | gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
+| `bl_ysu` | pbl | 🚧 |  | 269 |  | gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
+| `bl_ysu_gwdo` | gwdo | 🚧 | 🚧 | 102 |  | gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
+| `sf_monin_obukhov_rev` | surface layer | 🚧 |  | 67 |  | gpu_main2 (job 8391150), commit `540322c`, mesoscale_reference |
+| `bl_mynn` | pbl |  | ❌ | 0 |  |  |
+| `sf_mynn` | surface layer |  | ❌ | 0 |  |  |
 
 ## Details by scheme
 
