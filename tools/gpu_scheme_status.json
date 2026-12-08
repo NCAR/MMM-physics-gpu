@@ -1,0 +1,30 @@
+{
+  "_comment": [
+    "Input for tools/gpu_scheme_status.py. One entry per MMM-physics scheme as MPAS-A selects it.",
+    "name: the MPAS-A option value (config_*_scheme). files: every source file of the scheme.",
+    "unit_test: stem of tests/unit/test_<stem>.pf on the MPAS-Model-CI unit-test ref (optional).",
+    "optimized: true once the scheme is optimized on CPU and GPU. notes: short, shown in the details.",
+    "verified: GPU validation that the ECT result files cannot show (commit = MMM-physics-gpu commit tested)."
+  ],
+  "suites": {
+    "mesoscale_reference": ["mp_wsm6", "cu_ntiedtke", "bl_ysu", "bl_ysu_gwdo", "rrtmg_lw", "rrtmg_sw",
+                            "cld_fraction", "sf_monin_obukhov_rev", "sf_noah"],
+    "convection_permitting": ["mp_thompson", "cu_grell_freitas", "bl_mynn", "bl_ysu_gwdo", "rrtmg_lw",
+                              "rrtmg_sw", "cld_fraction", "sf_mynn", "sf_noah"]
+  },
+  "schemes": [
+    {"name": "mp_wsm6", "slot": "microphysics",
+     "files": ["mp_wsm6.F90", "mp_wsm6_effectRad.F90", "mp_radar.F90"], "unit_test": "wsm6",
+     "notes": "Reflectivity (refl10cm_wsm6, mp_radar) stays on the host. nislfv sedimentation uses per-thread arrays: set NV_ACC_CUDA_HEAPSIZE (2 GB worked for one rank on 41k columns)."},
+    {"name": "cu_ntiedtke", "slot": "convection", "files": ["cu_ntiedtke.F90"],
+     "notes": "cuadjtqn needs !pgi$r opt=1 (nvfortran miscompiles it at -O2). Slowest scheme on the GPU; faster cuascn on local branch opt-cuascn, not pushed."},
+    {"name": "bl_ysu", "slot": "pbl", "files": ["bl_ysu.F90"]},
+    {"name": "bl_ysu_gwdo", "slot": "gwdo", "files": ["bl_gwdo.F90"]},
+    {"name": "sf_monin_obukhov_rev", "slot": "surface layer", "files": ["sf_sfclayrev.F90"]},
+    {"name": "bl_mynn", "slot": "pbl", "files": ["bl_mynn.F90", "bl_mynn_subroutines.F90", "mynn_shared.F90"],
+     "notes": "MPAS-Dev/MPAS-Model PR #1455 (MYNN-EDMF, open) changes this code."},
+    {"name": "sf_mynn", "slot": "surface layer", "files": ["sf_mynn.F90"]}
+  ],
+  "libraries": ["module_libmassv.F90"],
+  "verified": []
+}
